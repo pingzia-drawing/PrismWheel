@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Universal DMG/ZIP & Publish Release
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG} (version: ${VERSION})"
+
+      - name: Show toolchain versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Run unit tests before packaging
+        run: ./scripts/run_tests.sh
+
+      - name: Build Universal macOS DMG & ZIP
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: ./scripts/package_release.sh
+
+      - name: Generate SHA-256 checksums and release notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          cd dist
+          shasum -a 256 "PrismWheel-v${VERSION}-macOS-Universal.dmg" "PrismWheel-v${VERSION}-macOS-Universal.zip" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          python3 -c '
+          import os
+          tag = os.environ["TAG"]
+          sums = open("SHA256SUMS.txt").read().strip()
+          notes = (
+              f"## PrismWheel {tag} (macOS Universal)\n\n"
+              "- **系统支持**：macOS 14.0 (Sonoma) / 15 (Sequoia) / 26+ (Tahoe 原生 Liquid Glass)\n"
+              "- **芯片架构**：Universal 通用二进制（原生支持 Apple Silicon 与 Intel Mac）\n\n"
+              "### 首次打开放行说明\n"
+              "如 macOS 提示“无法验证开发者 / 已损坏”，拖入「应用程序」后在终端执行一行命令即可放行（仅首次需要）：\n"
+              "```bash\n"
+              "xattr -cr /Applications/PrismWheel.app\n"
+              "```\n\n"
+              "### SHA-256 校验值\n"
+              "```text\n"
+              f"{sums}\n"
+              "```\n"
+          )
+          open("RELEASE_NOTES.md", "w", encoding="utf-8").write(notes)
+          '
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              "dist/PrismWheel-v${VERSION}-macOS-Universal.dmg" \
+              "dist/PrismWheel-v${VERSION}-macOS-Universal.zip" \
+              "dist/SHA256SUMS.txt" \
+              --clobber
+          else
+            gh release create "${TAG}" \
+              "dist/PrismWheel-v${VERSION}-macOS-Universal.dmg" \
+              "dist/PrismWheel-v${VERSION}-macOS-Universal.zip" \
+              "dist/SHA256SUMS.txt" \
+              --title "PrismWheel ${TAG} (macOS Universal)" \
+              --notes-file dist/RELEASE_NOTES.md \
+              --generate-notes
+          fi

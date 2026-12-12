@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (macOS 26 / Swift 6)
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Run PrismWheelCore unit tests
+        run: ./scripts/run_tests.sh
+
+      - name: Build PrismWheelApp (Release)
+        run: swift build --disable-sandbox -c release
+
+      - name: Validate community templates index
+        run: python3 docs/community-template-repo/validate_templates.py docs/community-template-repo/index.json
