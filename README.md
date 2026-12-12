@@ -71,8 +71,8 @@ Grab the latest builds from **[GitHub Releases](https://github.com/pingzia-drawi
 
 | Platform | Package | Requirements |
 | :--- | :--- | :--- |
-| **macOS** | `PrismWheel-v1.1.1-macOS-Universal.dmg` (or `.zip`) | macOS 14.0+ (Apple Silicon M1–M4 & Intel; Liquid Glass on macOS 26+) |
-| **Windows** | `PrismWheel-v1.1.1-Windows-x64-Portable.zip` | Windows 10 / 11 (x64, self-contained single-file `.exe`, no runtime needed) |
+| **macOS** | `PrismWheel-v1.2.0-macOS-Universal.dmg` (or `.zip`) | macOS 14.0+ (Apple Silicon M1–M4 & Intel; Liquid Glass on macOS 26+) |
+| **Windows** | `PrismWheel-v1.2.0-Windows-x64-Portable.zip` | Windows 10 / 11 (x64, self-contained single-file `.exe`, no runtime needed) |
 
 ### First-Launch Security Notes
 

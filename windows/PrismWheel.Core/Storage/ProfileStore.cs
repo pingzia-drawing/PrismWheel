@@ -187,4 +187,36 @@ public static class PresetCatalog
             new() { Title = L10n.T("左半屏", "Snap Left"), IconGlyph = "◧", AccentHex = "#BF5AF2", ActionKind = ActionKind.WindowTile, WindowTile = WindowTileKind.LeftHalf }
         }
     };
+
+    public static WheelProfile CreateDesignerProfile() => new()
+    {
+        Name = L10n.T("设计师效率盘", "Designer Wheel"),
+        IsGlobalDefault = false,
+        TargetProcessNames = new List<string> { "Photoshop", "Figma", "Illustrator", "Affinity", "Blender" },
+        Items = new List<WheelItem>
+        {
+            new() { Title = L10n.T("导出图像", "Export"), IconGlyph = "📤", AccentHex = "#0A84FF", ActionKind = ActionKind.Hotkey, Payload = "Ctrl+Shift+E" },
+            new() { Title = L10n.T("撤销", "Undo"), IconGlyph = "↶", AccentHex = "#5E5CE6", ActionKind = ActionKind.Hotkey, Payload = "Ctrl+Z" },
+            new() { Title = L10n.T("截图取样", "Capture"), IconGlyph = "✂", AccentHex = "#FF9F0A", ActionKind = ActionKind.Hotkey, Payload = "Win+Shift+S" },
+            new() { Title = L10n.T("放大视图", "Zoom In"), IconGlyph = "🔍", AccentHex = "#30D158", ActionKind = ActionKind.Hotkey, Payload = "Ctrl+=" },
+            new() { Title = L10n.T("缩小视图", "Zoom Out"), IconGlyph = "🔎", AccentHex = "#64D2FF", ActionKind = ActionKind.Hotkey, Payload = "Ctrl+-" },
+            new() { Title = L10n.T("居中画布", "Center"), IconGlyph = "▣", AccentHex = "#BF5AF2", ActionKind = ActionKind.WindowTile, WindowTile = WindowTileKind.Center80 }
+        }
+    };
+
+    public static WheelProfile CreateOfficeProfile() => new()
+    {
+        Name = L10n.T("办公与文档效率盘", "Office & Writing Wheel"),
+        IsGlobalDefault = false,
+        TargetProcessNames = new List<string> { "WINWORD", "wps", "EXCEL", "POWERPNT", "Notion", "Obsidian" },
+        Items = new List<WheelItem>
+        {
+            new() { Title = L10n.T("去 PDF 换行", "Fix PDF Wrap"), IconGlyph = "📄", AccentHex = "#30D158", ActionKind = ActionKind.TransformClipboard, TextRule = TextTransformRule.CleanPdfLineBreaks },
+            new() { Title = L10n.T("规范中英间距", "Fix Spacing"), IconGlyph = "Aa", AccentHex = "#0A84FF", ActionKind = ActionKind.TransformClipboard, TextRule = TextTransformRule.NormalizePunctuation },
+            new() { Title = L10n.T("保存文档", "Save"), IconGlyph = "💾", AccentHex = "#5E5CE6", ActionKind = ActionKind.Hotkey, Payload = "Ctrl+S" },
+            new() { Title = L10n.T("查找替换", "Find & Replace"), IconGlyph = "🔍", AccentHex = "#FF9F0A", ActionKind = ActionKind.Hotkey, Payload = "Ctrl+H" },
+            new() { Title = L10n.T("左半屏对照", "Snap Left"), IconGlyph = "◧", AccentHex = "#64D2FF", ActionKind = ActionKind.WindowTile, WindowTile = WindowTileKind.LeftHalf },
+            new() { Title = L10n.T("右半屏对照", "Snap Right"), IconGlyph = "◨", AccentHex = "#BF5AF2", ActionKind = ActionKind.WindowTile, WindowTile = WindowTileKind.RightHalf }
+        }
+    };
 }

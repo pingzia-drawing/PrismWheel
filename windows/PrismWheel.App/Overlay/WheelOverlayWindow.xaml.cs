@@ -248,28 +248,58 @@ public partial class WheelOverlayWindow : Window
         if (isActive)
         {
             fillBrush = new LinearGradientBrush(
-                System.Windows.Media.Color.FromArgb(240, accent.R, accent.G, accent.B),
-                System.Windows.Media.Color.FromArgb(220, (byte)(accent.R * 0.78), (byte)(accent.G * 0.78), (byte)Math.Min(255, accent.B + 20)),
-                45);
+                new GradientStopCollection
+                {
+                    new(System.Windows.Media.Color.FromArgb(245, (byte)Math.Min(255, accent.R + 28), (byte)Math.Min(255, accent.G + 28), (byte)Math.Min(255, accent.B + 28)), 0.0),
+                    new(System.Windows.Media.Color.FromArgb(228, accent.R, accent.G, accent.B), 0.55),
+                    new(System.Windows.Media.Color.FromArgb(220, (byte)(accent.R * 0.72), (byte)(accent.G * 0.72), (byte)(accent.B * 0.85)), 1.0)
+                },
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(1, 1));
+        }
+        else if (dark)
+        {
+            // Liquid-Glass-inspired dark frosted specular sheen
+            fillBrush = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(System.Windows.Media.Color.FromArgb(baseAlpha, 52, 58, 76), 0.0),
+                    new(System.Windows.Media.Color.FromArgb((byte)(baseAlpha * 0.92), 30, 35, 48), 0.55),
+                    new(System.Windows.Media.Color.FromArgb(baseAlpha, 22, 26, 36), 1.0)
+                },
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(1, 1));
         }
         else
         {
-            fillBrush = new SolidColorBrush(dark
-                ? System.Windows.Media.Color.FromArgb(baseAlpha, 30, 36, 52)
-                : System.Windows.Media.Color.FromArgb(baseAlpha, 245, 248, 255));
+            // Light frosted crystal sheen
+            fillBrush = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(System.Windows.Media.Color.FromArgb(baseAlpha, 255, 255, 255), 0.0),
+                    new(System.Windows.Media.Color.FromArgb((byte)(baseAlpha * 0.92), 238, 244, 255), 0.6),
+                    new(System.Windows.Media.Color.FromArgb(baseAlpha, 226, 236, 252), 1.0)
+                },
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(1, 1));
         }
 
         var path = new System.Windows.Shapes.Path
         {
             Data = BuildAnnularSectorGeometry(Center, Center, innerRadius, outerRadius, startDeg, endDeg),
             Fill = fillBrush,
-            Stroke = new SolidColorBrush(isActive
-                ? System.Windows.Media.Color.FromArgb(230, 255, 255, 255)
-                : (dark ? System.Windows.Media.Color.FromArgb(70, 255, 255, 255) : System.Windows.Media.Color.FromArgb(140, 200, 214, 238))),
-            StrokeThickness = isActive ? 1.8 : 1.0,
+            Stroke = new LinearGradientBrush(
+                isActive
+                    ? System.Windows.Media.Color.FromArgb(245, 255, 255, 255)
+                    : (dark ? System.Windows.Media.Color.FromArgb(135, 255, 255, 255) : System.Windows.Media.Color.FromArgb(220, 255, 255, 255)),
+                isActive
+                    ? System.Windows.Media.Color.FromArgb(175, accent.R, accent.G, accent.B)
+                    : (dark ? System.Windows.Media.Color.FromArgb(40, 255, 255, 255) : System.Windows.Media.Color.FromArgb(120, 175, 196, 230)),
+                45),
+            StrokeThickness = isActive ? 2.0 : 1.15,
             Effect = isActive
-                ? new DropShadowEffect { BlurRadius = 18, ShadowDepth = 0, Opacity = 0.45, Color = accent }
-                : new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Opacity = 0.14, Color = Colors.Black }
+                ? new DropShadowEffect { BlurRadius = 22, ShadowDepth = 0, Opacity = 0.52, Color = accent }
+                : new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.22, Color = Colors.Black }
         };
         WheelCanvas.Children.Add(path);
 

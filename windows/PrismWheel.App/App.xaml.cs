@@ -220,6 +220,7 @@ public partial class App : System.Windows.Application
 
         _editorWindow = new EditorWindow(
             _config,
+            _store.ConfigPath,
             onConfigSaved: updated =>
             {
                 _config = updated;
@@ -228,7 +229,12 @@ public partial class App : System.Windows.Application
                 _store.Save(updated);
                 RebuildTrayMenu();
             },
-            onPreviewWheel: ShowCenterPreview);
+            onPreviewWheel: ShowCenterPreview,
+            onTestAction: item =>
+            {
+                var target = Win32.GetForegroundWindow();
+                _ = _executor.ExecuteAsync(item, target);
+            });
 
         _editorWindow.Closed += (_, _) => _editorWindow = null;
         _editorWindow.Show();

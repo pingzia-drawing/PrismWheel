@@ -178,6 +178,62 @@ internal static class Win32
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    /// <summary>
+    /// Applies native Windows 10/11 dark title bar (and optional subtle Mica/Acrylic backdrop on Win11) safely.
+    /// </summary>
+    public static void ApplyDarkTitleBar(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        try
+        {
+            int useDark = 1;
+            // DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Win10 2004+ / Win11), fallback 19 (older Win10)
+            if (DwmSetWindowAttribute(hwnd, 20, ref useDark, sizeof(int)) != 0)
+            {
+                _ = DwmSetWindowAttribute(hwnd, 19, ref useDark, sizeof(int));
+            }
+            // Match dark editor header color (#1E2025 -> COLORREF 0x0025201E) on Win11
+            int captionColor = 0x0025201E;
+            _ = DwmSetWindowAttribute(hwnd, 35, ref captionColor, sizeof(int));
+        }
+        catch
+        {
+            // Gracefully ignore on unsupported Windows builds
+        }
+    }
+
+    public static List<(string Title, string ProcessName)> ListRunningWindowApps()
+    {
+        var results = new List<(string, string)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int selfPid = Environment.ProcessId;
+        foreach (var proc in Process.GetProcesses())
+        {
+            try
+            {
+                if (proc.Id == selfPid || proc.MainWindowHandle == IntPtr.Zero) continue;
+                if (string.IsNullOrWhiteSpace(proc.MainWindowTitle)) continue;
+                if (seen.Add(proc.ProcessName))
+                {
+                    results.Add((proc.MainWindowTitle, proc.ProcessName));
+                }
+            }
+            catch
+            {
+                // Skip protected processes
+            }
+            finally
+            {
+                proc.Dispose();
+            }
+        }
+        results.Sort((a, b) => string.Compare(a.ProcessName, b.ProcessName, StringComparison.OrdinalIgnoreCase));
+        return results;
+    }
+
     public static (IntPtr Handle, string ProcessName, bool IsDesktop) InspectForegroundWindow()
     {
         var hwnd = GetForegroundWindow();

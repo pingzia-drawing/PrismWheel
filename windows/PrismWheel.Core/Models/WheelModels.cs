@@ -107,7 +107,7 @@ public sealed class TriggerConfig
 
 public sealed class AppearanceConfig
 {
-    public bool DarkGlass { get; set; } = false;
+    public bool DarkGlass { get; set; } = true;
     public bool ShowSliceLabels { get; set; } = true;
     public double GlassOpacity { get; set; } = 0.88;
 }
