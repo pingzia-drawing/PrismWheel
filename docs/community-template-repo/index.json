@@ -1,0 +1,1965 @@
+{
+  "schemaVersion" : 3,
+  "templates" : [
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "效率办公",
+      "id" : "comm-office-academic",
+      "name" : "办公与文档效率盘",
+      "profile" : {
+        "id" : "2E8B7F97-495D-4EEE-997B-C5FBE0541F23",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "convertImages" : {
+                            "format" : "jpg"
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "photo"
+                      }
+                    },
+                    "id" : "39A1810A-C620-4D73-8B8F-E6A72D0ECA31",
+                    "title" : "批量转 JPG"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "convertImages" : {
+                            "format" : "png"
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "photo.fill"
+                      }
+                    },
+                    "id" : "F606B837-93ED-44C3-AED7-6A0D56F47357",
+                    "title" : "批量转 PNG"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "convertImages" : {
+                            "format" : "webp"
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "globe"
+                      }
+                    },
+                    "id" : "2A054EB0-6DD0-4441-9CD6-B1DF8883100D",
+                    "title" : "批量转 WebP"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "convertImages" : {
+                            "format" : "jpg",
+                            "maxWidth" : 1920
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.down.right.and.arrow.up.left"
+                      }
+                    },
+                    "id" : "DCA99C0B-B7BC-495F-90AC-D8C32BC87A04",
+                    "title" : "压缩高清图"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "photo.stack.fill"
+              }
+            },
+            "id" : "68EFA561-5B96-4BF8-96DF-C8BD62EBDDC3",
+            "tintHex" : "#007AFF",
+            "title" : "图片转换"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "formatDocx" : {
+                            "_0" : {
+                              "bodyFont" : "仿宋",
+                              "bodySizePt" : 16,
+                              "firstLineIndentChars" : 2,
+                              "heading1Font" : "黑体",
+                              "heading1SizePt" : 16,
+                              "heading2Font" : "楷体",
+                              "heading2SizePt" : 16,
+                              "lineSpacingPt" : 28,
+                              "marginBottomCm" : 3.5,
+                              "marginLeftCm" : 2.8,
+                              "marginRightCm" : 2.6,
+                              "marginTopCm" : 3.7,
+                              "presetName" : "高校公文\/申报书标准（三号仿宋·28磅）",
+                              "removeBlankLines" : true,
+                              "titleFont" : "黑体",
+                              "titleSizePt" : 22
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "text.alignleft"
+                      }
+                    },
+                    "id" : "F2990945-DC97-417C-A618-2F85347DCACD",
+                    "tintHex" : "#AF52DE",
+                    "title" : "学校规范排版"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "wordToPDF" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "doc.badge.arrow.up"
+                      }
+                    },
+                    "id" : "C0AAB395-98E5-42A9-83BD-85E5DCCDBC55",
+                    "tintHex" : "#FF3B30",
+                    "title" : "Word 导 PDF"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "mergePDFsAndImages" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "doc.on.doc.fill"
+                      }
+                    },
+                    "id" : "8BE8842A-F165-473B-A403-0CD93EB28C08",
+                    "tintHex" : "#007AFF",
+                    "title" : "多图\/PDF合订"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "compressPDF" : {
+                            "quality" : 0.65
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.down.doc.fill"
+                      }
+                    },
+                    "id" : "35CCEFE3-8D65-4E7E-AEE6-EC0E7D788477",
+                    "tintHex" : "#34C759",
+                    "title" : "PDF 瘦身压缩"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "doc.richtext.fill"
+              }
+            },
+            "id" : "F59CE47C-68D0-44C8-8B7C-EB72911C38EE",
+            "tintHex" : "#FF3B30",
+            "title" : "文档与PDF"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "batchUnzip" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "shippingbox.and.arrow.backward.fill"
+                      }
+                    },
+                    "id" : "66541F1A-1063-4290-9228-32574D12AE8D",
+                    "title" : "批量解压"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "compressToZip" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "doc.zipper"
+                      }
+                    },
+                    "id" : "B6CCDCA2-7F02-4DC5-909C-B92245C32293",
+                    "title" : "打包为 ZIP"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "batchPrefixDate" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "calendar.badge.plus"
+                      }
+                    },
+                    "id" : "50E95431-391D-4395-B1D1-1C1B5147F490",
+                    "title" : "加日期前缀"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "archiveToDatedFolder" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "folder.badge.plus"
+                      }
+                    },
+                    "id" : "3083CC98-E364-40DD-B7C8-C975426320A5",
+                    "title" : "归档今日目录"
+                  },
+                  {
+                    "action" : {
+                      "officeAction" : {
+                        "_0" : {
+                          "copySelectedPaths" : {
+
+                          }
+                        }
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "list.bullet.rectangle"
+                      }
+                    },
+                    "id" : "47612024-1FE5-4260-B030-02ABE4B385D9",
+                    "title" : "复制路径清单"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "archivebox.fill"
+              }
+            },
+            "id" : "95B5F4D3-9EE0-4FC0-8CB1-0333082D2ECB",
+            "tintHex" : "#FF9500",
+            "title" : "压缩归档"
+          },
+          {
+            "action" : {
+              "officeAction" : {
+                "_0" : {
+                  "screenshotOCR" : {
+                    "cleanLineBreaks" : true
+                  }
+                }
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "text.viewfinder"
+              }
+            },
+            "id" : "BF80F13D-E1C0-4BF2-8166-FE32D3E3A79F",
+            "tintHex" : "#34C759",
+            "title" : "截图 OCR"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "transformClipboard" : {
+                        "autoPaste" : true,
+                        "rule" : "cleanPDFLineBreaks"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "sparkles"
+                      }
+                    },
+                    "id" : "B36D3CA6-412E-460D-B908-7265E7DBB8BF",
+                    "title" : "去 PDF 换行"
+                  },
+                  {
+                    "action" : {
+                      "transformClipboard" : {
+                        "autoPaste" : true,
+                        "rule" : "normalizePunctuation"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "character.book.closed"
+                      }
+                    },
+                    "id" : "54ACCC71-2EEC-4C91-BD59-1A53985C5DBC",
+                    "title" : "规范中英标点"
+                  },
+                  {
+                    "action" : {
+                      "transformClipboard" : {
+                        "autoPaste" : true,
+                        "rule" : "plainTextTrim"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "doc.plaintext"
+                      }
+                    },
+                    "id" : "7F7A3EC7-899F-40EB-BD55-DE1C06B0EC7E",
+                    "title" : "纯文本粘贴"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "sparkles"
+              }
+            },
+            "id" : "03C4AD47-E552-4849-9C1D-FDD75C63D296",
+            "tintHex" : "#AF52DE",
+            "title" : "文本清洗"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请替换为你的学校\/单位全称"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "building.columns.fill"
+                      }
+                    },
+                    "id" : "C10DE14B-BBB1-4FCA-B92D-B817B684E8B1",
+                    "title" : "学校\/单位全称"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "your_email@example.edu.cn"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "envelope.fill"
+                      }
+                    },
+                    "id" : "98F9DF78-F849-4DB2-A18A-E15BF2C13255",
+                    "title" : "常用邮箱"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请替换为你的办公\/邮寄地址"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "mappin.and.ellipse"
+                      }
+                    },
+                    "id" : "52F77E13-1904-47E3-BF46-BED9EBBAF688",
+                    "title" : "联系地址"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "特此报告。\n\n联系人：___\n日期：2026年12月"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "signature"
+                      }
+                    },
+                    "id" : "C2FF2CC2-FAEB-4745-8CB5-647E8045F18E",
+                    "title" : "落款模板"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "list.clipboard.fill"
+              }
+            },
+            "id" : "5F0BF6D3-807D-4005-96F2-F64E213A9126",
+            "tintHex" : "#FFCC00",
+            "title" : "常用填表"
+          }
+        ],
+        "name" : "办公与文档效率盘",
+        "targetBundleIDs" : [
+          "com.apple.finder",
+          "com.kingsoft.wpsoffice.mac",
+          "com.apple.iWork.Pages",
+          "com.microsoft.Word"
+        ]
+      },
+      "summary" : "图片批量转换、批量解压归档、Word 导 PDF、学校规范一键自动排版、PDF 合订压缩与离线截图 OCR。",
+      "tags" : [
+        "Word排版",
+        "PDF",
+        "OCR",
+        "转图",
+        "解压"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "灵感网址",
+      "id" : "comm-designer-web",
+      "name" : "设计师灵感网址盘",
+      "profile" : {
+        "id" : "383AD1AA-2686-467C-A25F-4ADC2E5D5111",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "openURL" : {
+                "template" : "https:\/\/www.xiaohongshu.com\/explore"
+              }
+            },
+            "icon" : {
+              "emoji" : {
+                "_0" : "📕"
+              }
+            },
+            "id" : "BCFCFE5C-75E1-4A45-B78F-37EA8CDA373A",
+            "tintHex" : "#FF3B30",
+            "title" : "小红书"
+          },
+          {
+            "action" : {
+              "openURL" : {
+                "template" : "https:\/\/www.zcool.com.cn"
+              }
+            },
+            "icon" : {
+              "emoji" : {
+                "_0" : "🟡"
+              }
+            },
+            "id" : "F2A6790D-791A-4EB3-A1EE-1B17D1B0EF98",
+            "tintHex" : "#FFCC00",
+            "title" : "站酷"
+          },
+          {
+            "action" : {
+              "openURL" : {
+                "template" : "https:\/\/www.behance.net"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "b.square.fill"
+              }
+            },
+            "id" : "EB939BB9-9ACC-45C6-8D3D-315CEB2DDF7E",
+            "tintHex" : "#007AFF",
+            "title" : "Behance"
+          },
+          {
+            "action" : {
+              "openURL" : {
+                "template" : "https:\/\/dribbble.com"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "basketball.fill"
+              }
+            },
+            "id" : "59A58ED2-17C6-4737-A498-6BF62B8410F6",
+            "tintHex" : "#FF2D55",
+            "title" : "Dribbble"
+          },
+          {
+            "action" : {
+              "openURL" : {
+                "template" : "https:\/\/www.pinterest.com"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "pin.fill"
+              }
+            },
+            "id" : "ED823C7A-5C8E-4E72-A078-AC3A96F6C54B",
+            "tintHex" : "#FF3B30",
+            "title" : "Pinterest"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "openURL" : {
+                        "template" : "https:\/\/huaban.com"
+                      }
+                    },
+                    "icon" : {
+                      "emoji" : {
+                        "_0" : "🌸"
+                      }
+                    },
+                    "id" : "5C6AE2AF-F792-4CFA-84A0-7C39E98813C0",
+                    "tintHex" : "#FF2D55",
+                    "title" : "花瓣网"
+                  },
+                  {
+                    "action" : {
+                      "openURL" : {
+                        "template" : "https:\/\/www.uisdc.com"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "paintbrush.pointed.fill"
+                      }
+                    },
+                    "id" : "401C6929-D81B-42A2-8299-BAD043835917",
+                    "tintHex" : "#FF9500",
+                    "title" : "优设网"
+                  },
+                  {
+                    "action" : {
+                      "openURL" : {
+                        "template" : "https:\/\/unsplash.com"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "photo.on.rectangle.angled"
+                      }
+                    },
+                    "id" : "6EFA8798-072B-44F1-948E-99509FEF9B4A",
+                    "tintHex" : "#8E8E93",
+                    "title" : "Unsplash"
+                  },
+                  {
+                    "action" : {
+                      "openURL" : {
+                        "template" : "https:\/\/www.zcool.com.cn\/search\/content?word={selection}"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "magnifyingglass"
+                      }
+                    },
+                    "id" : "A3B8792A-0612-4716-8C1B-1D262BDD9A7A",
+                    "tintHex" : "#FFCC00",
+                    "title" : "站酷搜词"
+                  },
+                  {
+                    "action" : {
+                      "openURL" : {
+                        "template" : "https:\/\/www.xiaohongshu.com\/search_result?keyword={selection}"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "magnifyingglass.circle.fill"
+                      }
+                    },
+                    "id" : "FBA81E41-A784-430D-8ED0-B74874F6D9E5",
+                    "tintHex" : "#FF3B30",
+                    "title" : "小红书搜词"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "sparkles.rectangle.stack.fill"
+              }
+            },
+            "id" : "DAF3FA3B-B903-41E9-96F0-E01E9F9C6778",
+            "tintHex" : "#AF52DE",
+            "title" : "更多图库"
+          }
+        ],
+        "name" : "设计师灵感网址",
+        "targetBundleIDs" : [
+
+        ]
+      },
+      "summary" : "一键直达小红书、站酷、Behance、Dribbble、Pinterest，二级弧带含花瓣、优设与选中词直搜。",
+      "tags" : [
+        "小红书",
+        "站酷",
+        "Behance",
+        "找图"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "AI 协作",
+      "id" : "comm-antigravity-pro",
+      "name" : "Antigravity Agent 效率盘",
+      "profile" : {
+        "id" : "890F47EE-5299-4E97-BD2A-92D4043A4388",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "\/plan "
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "list.bullet.clipboard"
+                      }
+                    },
+                    "id" : "D80EDFAA-F27A-4578-8E38-CB2B76B5A0BF",
+                    "title" : "\/plan 规划"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "\/grill-me "
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "questionmark.bubble"
+                      }
+                    },
+                    "id" : "8CE47CDB-A243-412C-90C8-547A5EA2C04D",
+                    "title" : "\/grill-me 访谈"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "\/boost "
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "bolt.fill"
+                      }
+                    },
+                    "id" : "64A1F085-7AC7-41D9-B395-0C4D28A89920",
+                    "title" : "\/boost 深度思考"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "\/compact"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.down.right.and.arrow.up.left"
+                      }
+                    },
+                    "id" : "6C8FD3E5-2FA9-4CCB-BDCB-749888021EA4",
+                    "title" : "\/compact 压缩"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "\/learn "
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "brain.head.profile"
+                      }
+                    },
+                    "id" : "545AAEE9-552F-4316-B7A4-A749B2A7A51C",
+                    "title" : "\/learn 沉淀规则"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "command"
+              }
+            },
+            "id" : "1B796011-4E92-4C9F-B5EF-4AA802CCCD77",
+            "tintHex" : "#007AFF",
+            "title" : "斜杠指令"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "先给我文本方案参考，暂不修改代码，我确认后再执行。"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "doc.text"
+                      }
+                    },
+                    "id" : "C8B905A5-FF02-4ED9-A9E7-43344F86C99E",
+                    "title" : "先给文本方案"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请对以上方案进行严格自我评分，找出潜在问题并直接修正到满分。"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "checkmark.seal"
+                      }
+                    },
+                    "id" : "17EA2014-1A42-4EF7-9FC9-C489198B325E",
+                    "title" : "自评拉满满分"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请排查这个问题的根本原因，说明下次如何避免，并同步修复。"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "wrench.and.screwdriver"
+                      }
+                    },
+                    "id" : "32C34C6C-71E0-4FD0-B3AB-39BE7144F728",
+                    "title" : "根因与防再犯"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "优化时保持极简克制，功能之间互不排斥，不增加额外认知负担。"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "leaf"
+                      }
+                    },
+                    "id" : "44610C44-EBF3-4BE0-8174-3853D94EBAFF",
+                    "title" : "零认知负担"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "sparkles"
+              }
+            },
+            "id" : "360D7073-DA18-4E6E-A9DA-1482E3592B9F",
+            "tintHex" : "#AF52DE",
+            "title" : "高频提词"
+          },
+          {
+            "action" : {
+              "systemAction" : {
+                "_0" : "screenshotToClipboard"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "camera.viewfinder"
+              }
+            },
+            "id" : "E0904491-AC54-466A-9D86-9B7D2E7E8FEB",
+            "tintHex" : "#FF9500",
+            "title" : "截图发 AI"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "leftHalf"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle.lefthalf.filled"
+                      }
+                    },
+                    "id" : "0C813BF1-541F-4C91-A108-798982975C89",
+                    "title" : "靠左半屏"
+                  },
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "rightHalf"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle.righthalf.filled"
+                      }
+                    },
+                    "id" : "BD492C4E-87EA-4BBF-A6CA-8B766A2DF257",
+                    "title" : "靠右半屏"
+                  },
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "maximize"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.up.left.and.arrow.down.right"
+                      }
+                    },
+                    "id" : "D00AE0ED-AB4D-47E0-B7E0-C6CE347134AE",
+                    "title" : "铺满屏幕"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "rectangle.split.2x1"
+              }
+            },
+            "id" : "440309E7-EC7F-41D1-8CD6-F3CD98498262",
+            "tintHex" : "#34C759",
+            "title" : "对照分屏"
+          },
+          {
+            "action" : {
+              "clipboardHistoryGroup" : {
+                "limit" : 6
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "doc.on.clipboard"
+              }
+            },
+            "id" : "852B7FAF-3027-4A0E-9709-BE3A580E0C01",
+            "title" : "最近复制"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 45,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "plus.bubble"
+              }
+            },
+            "id" : "44C0DA9E-AA57-4F94-AAE4-5BC1B72FD528",
+            "tintHex" : "#007AFF",
+            "title" : "新建会话"
+          }
+        ],
+        "name" : "Antigravity 专属",
+        "targetBundleIDs" : [
+          "com.google.antigravity"
+        ]
+      },
+      "summary" : "内置 \/plan、\/grill-me、\/boost、\/compact 斜杠指令弧带、高频提词套路、截屏发图与左右对照分屏。",
+      "tags" : [
+        "Antigravity",
+        "AI",
+        "Prompt",
+        "斜杠命令"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "AI 协作",
+      "id" : "comm-chatgpt-pro",
+      "name" : "ChatGPT 桌面效率盘",
+      "profile" : {
+        "id" : "1E8985A4-B23D-48C0-8CA5-BB4BD0858E15",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 49,
+                "modifiers" : 524288
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "bubble.left.and.text.bubble.right.fill"
+              }
+            },
+            "id" : "04A15570-A76A-4A27-97B6-223B744E900B",
+            "tintHex" : "#34C759",
+            "title" : "随行浮窗"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请将以下内容翻译成自然地道的中文，保留专业术语：\n"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "character.bubble"
+                      }
+                    },
+                    "id" : "C4FDBBA2-B25C-46A8-BE88-B4828D5E47B2",
+                    "title" : "地道中文翻译"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请帮我润色以下文案，使其更专业、精炼、有说服力：\n"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "pencil.and.outline"
+                      }
+                    },
+                    "id" : "B1440C48-346C-4617-B50E-44134155A97A",
+                    "title" : "专业润色精简"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请提炼以下内容最关键的 3 条结论与可执行建议：\n"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "list.bullet.indent"
+                      }
+                    },
+                    "id" : "F5436ECB-E09A-480B-BB71-F50BEA3F1B6D",
+                    "title" : "提炼核心要点"
+                  },
+                  {
+                    "action" : {
+                      "pasteSnippet" : {
+                        "restoreClipboard" : true,
+                        "text" : "请用表格对比以下方案的优缺点、适用场景，并给出明确推荐：\n"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "scale.3d"
+                      }
+                    },
+                    "id" : "EA31928D-63AB-4682-935B-01C35666F7F5",
+                    "title" : "方案优劣对比"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "wand.and.stars"
+              }
+            },
+            "id" : "FDD8C99E-F047-4262-9888-97DB432EF979",
+            "tintHex" : "#AF52DE",
+            "title" : "高频加工"
+          },
+          {
+            "action" : {
+              "systemAction" : {
+                "_0" : "screenshotToClipboard"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "camera.viewfinder"
+              }
+            },
+            "id" : "63C19B4C-5CF2-4C53-AFFE-A0948348A61A",
+            "tintHex" : "#FF9500",
+            "title" : "截屏提问"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 40,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "magnifyingglass"
+              }
+            },
+            "id" : "E241C143-F2AE-44B2-BDB9-6C808A90EE22",
+            "tintHex" : "#007AFF",
+            "title" : "搜对话"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 45,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "plus.square"
+              }
+            },
+            "id" : "070A9FDE-F2FA-4DD6-B571-5F59C0F30CC8",
+            "title" : "新建对话"
+          },
+          {
+            "action" : {
+              "transformClipboard" : {
+                "autoPaste" : true,
+                "rule" : "cleanPDFLineBreaks"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "sparkles"
+              }
+            },
+            "id" : "1E454EE3-97D9-4801-88C2-6F4DBEBE789A",
+            "title" : "净复制清洗"
+          }
+        ],
+        "name" : "ChatGPT 专属",
+        "targetBundleIDs" : [
+          "com.openai.chat"
+        ]
+      },
+      "summary" : "随行浮窗 ⌥Space、新建\/搜对话、翻译\/润色\/提炼要点加工弧带、截屏提问与文本净清洗。",
+      "tags" : [
+        "ChatGPT",
+        "翻译",
+        "润色",
+        "AI"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "设计",
+      "id" : "comm-designer-affinity",
+      "name" : "Affinity \/ Figma 设计师盘",
+      "profile" : {
+        "id" : "678562E4-3060-4152-B07E-B6B296E6B166",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 46,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle"
+                      }
+                    },
+                    "id" : "E950682F-48B0-4147-8143-DF1FAE9DE30C",
+                    "title" : "矩形 (M)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 35,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "pencil.tip"
+                      }
+                    },
+                    "id" : "58B133B3-99CC-4BD7-A7B5-B165F9E28CDD",
+                    "title" : "钢笔 (P)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 0,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "point.topleft.down.curvedto.point.bottomright.up"
+                      }
+                    },
+                    "id" : "111B19AE-7EDE-4F14-AB9A-C36E1B8433DA",
+                    "title" : "节点 (A)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 17,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "textformat"
+                      }
+                    },
+                    "id" : "F494F1AE-492F-42B7-9024-FCAF0A14C6FA",
+                    "title" : "文字 (T)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 11,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "paintbrush.fill"
+                      }
+                    },
+                    "id" : "8ECD9930-B11F-4717-B85A-F1065C7A2D95",
+                    "title" : "画笔 (B)"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "square.on.circle"
+              }
+            },
+            "id" : "0EABA629-5DEE-479F-8DD7-392D90AA89E3",
+            "tintHex" : "#007AFF",
+            "title" : "绘图工具"
+          },
+          {
+            "action" : {
+              "systemAction" : {
+                "_0" : "colorSamplerHex"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "eyedropper"
+              }
+            },
+            "id" : "19C7F774-A0B0-4B8E-8F1E-CC07DDA619CC",
+            "tintHex" : "#FF9500",
+            "title" : "取色 #HEX"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 5,
+                        "modifiers" : 1048576
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle.3.group"
+                      }
+                    },
+                    "id" : "20C80513-9F33-41C1-A217-71F0C2AEDAF7",
+                    "title" : "编组"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 5,
+                        "modifiers" : 1179648
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle.3.group.bubble"
+                      }
+                    },
+                    "id" : "687B5E63-5E40-4875-B84A-9A984BF719B6",
+                    "title" : "取消编组"
+                  },
+                  {
+                    "action" : {
+                      "appMenuCommand" : {
+                        "menuPath" : "图层 > 栅格化"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "checkerboard.rectangle"
+                      }
+                    },
+                    "id" : "39689FF0-E708-4444-B09E-9D7B4F889305",
+                    "title" : "栅格化"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "square.stack.3d.up"
+              }
+            },
+            "id" : "417AF8DA-F6A5-4A75-87F8-8BE7A6A214E6",
+            "tintHex" : "#AF52DE",
+            "title" : "图层编组"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 14,
+                "modifiers" : 1703936
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "square.and.arrow.up"
+              }
+            },
+            "id" : "24D6B0C1-4EDA-47EE-910D-EA071DA993C9",
+            "tintHex" : "#34C759",
+            "title" : "导出面板"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 29,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "viewfinder"
+              }
+            },
+            "id" : "FB4DE1CB-5ED8-42BD-9B31-2BB112313AC6",
+            "title" : "适应画布"
+          },
+          {
+            "action" : {
+              "clipboardHistoryGroup" : {
+                "limit" : 6
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "doc.on.clipboard"
+              }
+            },
+            "id" : "DCE40B44-3611-4F4C-AA3D-4966323E57AF",
+            "tintHex" : "#007AFF",
+            "title" : "最近色值"
+          }
+        ],
+        "name" : "设计师效率盘",
+        "targetBundleIDs" : [
+          "com.canva.affinity",
+          "com.seriflabs.affinitydesigner2",
+          "com.seriflabs.affinityphoto2",
+          "com.figma.Desktop",
+          "com.adobe.Photoshop"
+        ]
+      },
+      "summary" : "形状与绘图工具二级弧带、屏幕放大镜取色 #HEX、编组栅格化、导出与最近复制色值。",
+      "tags" : [
+        "Affinity",
+        "Figma",
+        "取色",
+        "设计"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "剪辑",
+      "id" : "comm-video-editor",
+      "name" : "剪辑师全流程盘",
+      "profile" : {
+        "id" : "BE617963-BFE3-40A6-8A72-BFF0223182DE",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 11,
+                        "modifiers" : 1048576
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "scissors"
+                      }
+                    },
+                    "id" : "5D86564D-4A48-4619-80F7-7D32655F18BF",
+                    "title" : "切割 (⌘B)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 0,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "cursorarrow"
+                      }
+                    },
+                    "id" : "ED6EC66D-7442-4CE5-9B78-B782D5D46FD2",
+                    "title" : "选择 (A)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 17,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "crop"
+                      }
+                    },
+                    "id" : "95687785-DE85-41EF-A855-6D7F479457F8",
+                    "title" : "裁剪 (T)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 51,
+                        "modifiers" : 131072
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "delete.left"
+                      }
+                    },
+                    "id" : "8ADBA030-283D-41D9-AC01-81151FC2CE6D",
+                    "title" : "波纹删除"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "scissors"
+              }
+            },
+            "id" : "5C7480E8-B396-444B-9FF2-D5DE6886E224",
+            "tintHex" : "#FF3B30",
+            "title" : "剪辑刀片"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 38,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "backward.fill"
+                      }
+                    },
+                    "id" : "BE28CACC-3F8A-48D0-9759-18522BB4DFFC",
+                    "title" : "倒放 (J)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 40,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "pause.fill"
+                      }
+                    },
+                    "id" : "1F884F63-FB08-4701-9F14-6B16D7BCB0B7",
+                    "title" : "暂停 (K)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 37,
+                        "modifiers" : 0
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "forward.fill"
+                      }
+                    },
+                    "id" : "EF93BE47-74D3-47A2-BAAA-BB16B236004E",
+                    "title" : "快进 (L)"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 24,
+                        "modifiers" : 1048576
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "plus.magnifyingglass"
+                      }
+                    },
+                    "id" : "99BE9015-858A-4115-9A9D-EA043723EA66",
+                    "title" : "放大时间线"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 27,
+                        "modifiers" : 1048576
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "minus.magnifyingglass"
+                      }
+                    },
+                    "id" : "A1AA7D79-C2D7-457E-B7CE-1B001FD90CCF",
+                    "title" : "缩小时间线"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "play.rectangle.fill"
+              }
+            },
+            "id" : "F1E8281C-00BC-4108-BB41-876359E399B4",
+            "tintHex" : "#007AFF",
+            "title" : "回放缩放"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 46,
+                "modifiers" : 0
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "bookmark.fill"
+              }
+            },
+            "id" : "0D82D756-CAFC-42A1-801E-E51D315278AC",
+            "tintHex" : "#FFCC00",
+            "title" : "打标记 (M)"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 6,
+                        "modifiers" : 1048576
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.uturn.backward"
+                      }
+                    },
+                    "id" : "A8D6B6CC-2C76-4771-AAC6-533705B8C6A9",
+                    "title" : "撤销"
+                  },
+                  {
+                    "action" : {
+                      "hotkey" : {
+                        "keyCode" : 6,
+                        "modifiers" : 1179648
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.uturn.forward"
+                      }
+                    },
+                    "id" : "E35309F9-C94C-49E6-88E1-024BD75E2450",
+                    "title" : "重做"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "arrow.uturn.backward"
+              }
+            },
+            "id" : "04911E3E-42F9-41C1-83C7-27AE3992128B",
+            "tintHex" : "#8E8E93",
+            "title" : "撤销重做"
+          },
+          {
+            "action" : {
+              "systemAction" : {
+                "_0" : "screenshotToClipboard"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "camera.viewfinder"
+              }
+            },
+            "id" : "2417CE7F-F417-4B94-B3D5-A12326A7F40C",
+            "tintHex" : "#AF52DE",
+            "title" : "截参考帧"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 14,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "film.stack"
+              }
+            },
+            "id" : "1047D270-78B7-472E-A5B6-79FEAEBEA70D",
+            "tintHex" : "#34C759",
+            "title" : "导出成片"
+          }
+        ],
+        "name" : "剪辑师效率盘",
+        "targetBundleIDs" : [
+          "com.apple.FinalCut",
+          "com.blackmagic-design.DaVinciResolve",
+          "com.adobe.PremierePro.24",
+          "com.adobe.PremierePro.25",
+          "com.lemon.lvpro"
+        ]
+      },
+      "summary" : "适配 Final Cut Pro \/ 达芬奇 \/ PR \/ 剪映：刀片切割、JKL 回放缩放、打标记、截参考帧与导出。",
+      "tags" : [
+        "Final Cut",
+        "达芬奇",
+        "剪映",
+        "剪辑"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "开发",
+      "id" : "comm-dev-workspace",
+      "name" : "开发者全栈效率盘",
+      "profile" : {
+        "id" : "F6CD692E-7FC7-4B95-87B0-9C2CB8A2B171",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 35,
+                "modifiers" : 1179648
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "command"
+              }
+            },
+            "id" : "25F39D1D-43CB-4A0E-8C8C-AD06A0C34D3E",
+            "tintHex" : "#007AFF",
+            "title" : "命令面板"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 3,
+                "modifiers" : 1179648
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "magnifyingglass"
+              }
+            },
+            "id" : "7B109C53-FBB1-4932-AAEE-D501B3F6A8A8",
+            "tintHex" : "#FF9500",
+            "title" : "全局搜索"
+          },
+          {
+            "action" : {
+              "submenu" : {
+                "items" : [
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "leftHalf"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle.lefthalf.filled"
+                      }
+                    },
+                    "id" : "79DBEAAB-1848-4E58-BCD9-B7E3547CCE1B",
+                    "title" : "左半屏"
+                  },
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "rightHalf"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "rectangle.righthalf.filled"
+                      }
+                    },
+                    "id" : "95EF19D1-7AFB-4E86-9CEB-5AD0C7B0E927",
+                    "title" : "右半屏"
+                  },
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "maximize"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "arrow.up.left.and.arrow.down.right"
+                      }
+                    },
+                    "id" : "8ABF424E-C31E-4996-AB7F-DB1CE3FC9C5C",
+                    "title" : "铺满屏幕"
+                  },
+                  {
+                    "action" : {
+                      "windowAction" : {
+                        "_0" : "nextDisplay"
+                      }
+                    },
+                    "icon" : {
+                      "sfSymbol" : {
+                        "_0" : "display.2"
+                      }
+                    },
+                    "id" : "DA31FE04-43E6-4860-AEF9-9AB8F4FAF0FC",
+                    "title" : "下一显示器"
+                  }
+                ]
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "rectangle.split.2x1"
+              }
+            },
+            "id" : "13E9DFDA-6B56-4E56-A62E-B3841157B908",
+            "tintHex" : "#34C759",
+            "title" : "窗口分屏"
+          },
+          {
+            "action" : {
+              "launchOrToggleApp" : {
+                "appPath" : "\/System\/Applications\/Utilities\/Terminal.app",
+                "bundleID" : "com.apple.Terminal"
+              }
+            },
+            "icon" : {
+              "appBundle" : {
+                "_0" : "com.apple.Terminal"
+              }
+            },
+            "id" : "0E7968E3-962A-47AE-83C8-A7C43A509C04",
+            "title" : "终端"
+          },
+          {
+            "action" : {
+              "clipboardHistoryGroup" : {
+                "limit" : 6
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "doc.on.clipboard"
+              }
+            },
+            "id" : "971C6F7C-ADD0-45EC-9B80-0C2435FF8B4A",
+            "tintHex" : "#AF52DE",
+            "title" : "最近复制"
+          },
+          {
+            "action" : {
+              "transformClipboard" : {
+                "autoPaste" : true,
+                "rule" : "cleanPDFLineBreaks"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "sparkles"
+              }
+            },
+            "id" : "573FD874-6AC9-4A35-924B-027B53C9378C",
+            "title" : "文本清洗"
+          }
+        ],
+        "name" : "开发者效率盘",
+        "targetBundleIDs" : [
+          "com.microsoft.VSCode",
+          "com.todesktop.230313mzl4w4u92",
+          "com.apple.dt.Xcode",
+          "com.google.antigravity"
+        ]
+      },
+      "summary" : "命令面板、全局搜索、窗口四向分屏弧带、终端快切与最近复制代码片段。",
+      "tags" : [
+        "VS Code",
+        "Cursor",
+        "Xcode",
+        "分屏"
+      ]
+    },
+    {
+      "author" : "PrismWheel 官方精选",
+      "category" : "效率办公",
+      "id" : "comm-browser-research",
+      "name" : "浏览器调研高效盘",
+      "profile" : {
+        "id" : "A4BF2CEC-08E1-4772-BF85-4D08C5E216FE",
+        "isGlobalDefault" : false,
+        "items" : [
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 17,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "plus.square"
+              }
+            },
+            "id" : "F64917B4-DE40-4368-8BCC-0B012EE20850",
+            "title" : "新建标签"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 13,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "xmark.square"
+              }
+            },
+            "id" : "85827641-0670-43FD-B448-CB4ECC29F116",
+            "title" : "关闭标签"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 17,
+                "modifiers" : 1179648
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "arrow.uturn.backward"
+              }
+            },
+            "id" : "2A5FDC55-5CBE-42F3-9B9C-6AA0940B80B6",
+            "title" : "恢复关闭"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 37,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "link"
+              }
+            },
+            "id" : "C0702760-B7FE-4A42-AE4F-A686930B496C",
+            "title" : "地址栏"
+          },
+          {
+            "action" : {
+              "openURL" : {
+                "template" : "https:\/\/www.google.com\/search?q={selection}"
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "magnifyingglass"
+              }
+            },
+            "id" : "0AAAE959-6AC8-4862-A927-16674027D2FF",
+            "title" : "搜索选中"
+          },
+          {
+            "action" : {
+              "hotkey" : {
+                "keyCode" : 15,
+                "modifiers" : 1048576
+              }
+            },
+            "icon" : {
+              "sfSymbol" : {
+                "_0" : "arrow.clockwise"
+              }
+            },
+            "id" : "6A395492-6AD3-4D27-A4C5-467F12536D80",
+            "title" : "刷新页面"
+          }
+        ],
+        "name" : "浏览器专属",
+        "targetBundleIDs" : [
+          "com.apple.Safari",
+          "com.google.Chrome",
+          "company.thebrowser.Browser"
+        ]
+      },
+      "summary" : "适配 Safari \/ Chrome \/ Arc：标签新建、关闭、恢复、地址栏、刷新与选中词搜索。",
+      "tags" : [
+        "Chrome",
+        "Safari",
+        "浏览"
+      ]
+    }
+  ],
+  "updatedAt" : "2026-12-10"
+}

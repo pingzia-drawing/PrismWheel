@@ -1,0 +1,2657 @@
+import AppKit
+import Observation
+import PrismWheelCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor
+@Observable
+final class EditorViewModel {
+    enum EditorTab: String, CaseIterable, Identifiable {
+        case wheels = "轮盘编排"
+        case trigger = "触发与玻璃外观"
+        case diagnostics = "权限与诊断"
+        var id: String { rawValue }
+    }
+
+    var configuration: WheelConfiguration
+    var selectedTab: EditorTab = .wheels
+    var selectedProfileID: UUID?
+    /// Breadcrumb stack of parent submenu UUIDs (0 = Level 1, 1 = Level 2, 2 = Level 3).
+    var editingSubmenuPath: [UUID] = []
+    var selectedItemID: UUID?
+    var statusMessage: String?
+
+    let sliceHotkeyRecorder = HotkeyRecorderState()
+    let globalTriggerRecorder = HotkeyRecorderState()
+    let iconColorPickerState = IconColorPickerState()
+    let communityBrowserModel = CommunityBrowserModel()
+
+    /// Drag-to-reorder live state on the Style A radial wheel canvas.
+    var draggingFromIndex: Int?
+    var draggingOverIndex: Int?
+    var dragTranslation: CGSize = .zero
+    var launchAtLogin: Bool = LaunchAtLoginManager.isEnabled
+    var showAdvancedGeometry: Bool = false
+    var showCommunityBrowser: Bool = false
+    var autoSaveTask: Task<Void, Never>?
+
+    struct EditorSnapshot: Equatable {
+        let configuration: WheelConfiguration
+        let selectedProfileID: UUID?
+        let editingSubmenuPath: [UUID]
+        let selectedItemID: UUID?
+    }
+
+    var undoStack: [EditorSnapshot] = []
+    var redoStack: [EditorSnapshot] = []
+    var canUndo: Bool { !undoStack.isEmpty }
+    var canRedo: Bool { !redoStack.isEmpty }
+
+    init(configuration: WheelConfiguration) {
+        self.configuration = configuration
+        self.selectedProfileID = configuration.profiles.first?.id
+        self.selectedItemID = configuration.profiles.first?.items.first?.id
+    }
+
+    func recordUndoSnapshot() {
+        let snap = EditorSnapshot(
+            configuration: configuration,
+            selectedProfileID: selectedProfileID,
+            editingSubmenuPath: editingSubmenuPath,
+            selectedItemID: selectedItemID
+        )
+        if undoStack.last == snap { return }
+        undoStack.append(snap)
+        if undoStack.count > 50 {
+            undoStack.removeFirst(undoStack.count - 50)
+        }
+        redoStack.removeAll()
+    }
+
+    @discardableResult
+    func undo() -> Bool {
+        guard let previous = undoStack.popLast() else { return false }
+        let current = EditorSnapshot(
+            configuration: configuration,
+            selectedProfileID: selectedProfileID,
+            editingSubmenuPath: editingSubmenuPath,
+            selectedItemID: selectedItemID
+        )
+        redoStack.append(current)
+        configuration = previous.configuration
+        selectedProfileID = previous.selectedProfileID
+        editingSubmenuPath = previous.editingSubmenuPath
+        selectedItemID = previous.selectedItemID
+        statusMessage = "已撤销上一步操作 (⌘Z)"
+        return true
+    }
+
+    @discardableResult
+    func redo() -> Bool {
+        guard let next = redoStack.popLast() else { return false }
+        let current = EditorSnapshot(
+            configuration: configuration,
+            selectedProfileID: selectedProfileID,
+            editingSubmenuPath: editingSubmenuPath,
+            selectedItemID: selectedItemID
+        )
+        undoStack.append(current)
+        configuration = next.configuration
+        selectedProfileID = next.selectedProfileID
+        editingSubmenuPath = next.editingSubmenuPath
+        selectedItemID = next.selectedItemID
+        statusMessage = "已重做操作 (⇧⌘Z)"
+        return true
+    }
+}
+
+struct EditorWindowView: View {
+    @Bindable var vm: EditorViewModel
+    let permissionManager: PermissionManager
+    let onSave: (WheelConfiguration) -> Void
+    let onPreviewWheel: (WheelProfile?) -> Void
+    let onTestAction: (WheelItem) -> Void
+    let onOpenOnboarding: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Top bar
+            HStack(spacing: 14) {
+                Picker("", selection: $vm.selectedTab) {
+                    ForEach(EditorViewModel.EditorTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 340)
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Button {
+                        if vm.undo() {
+                            onSave(vm.configuration)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("撤销上一步操作 (⌘Z)")
+                    .disabled(!vm.canUndo)
+
+                    Button {
+                        if vm.redo() {
+                            onSave(vm.configuration)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.forward")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("重做操作 (⇧⌘Z)")
+                    .disabled(!vm.canRedo)
+                }
+
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                    Text(vm.statusMessage ?? "修改即时自动生效")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button("实时预览轮盘") {
+                    saveNow()
+                    let activeProfile = currentProfileIndex.map { vm.configuration.profiles[$0] }
+                    onPreviewWheel(activeProfile)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+
+            Divider()
+
+            Group {
+                switch vm.selectedTab {
+                case .wheels:
+                    wheelEditorTab
+                case .trigger:
+                    triggerAndAppearanceTab
+                case .diagnostics:
+                    diagnosticsTab
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(minWidth: 1000, minHeight: 660)
+        .onChange(of: vm.configuration) { _, _ in
+            scheduleAutoSave()
+        }
+        .sheet(isPresented: $vm.showCommunityBrowser) {
+            CommunityBrowserView(
+                model: vm.communityBrowserModel,
+                onImportProfile: { profile, feedback in
+                    appendPresetProfile(profile)
+                    vm.statusMessage = feedback
+                    vm.showCommunityBrowser = false
+                },
+                onClose: {
+                    vm.showCommunityBrowser = false
+                }
+            )
+        }
+    }
+
+    // MARK: - Tab 1: Visual 3-Level Style A Wheel Editor
+
+    private var wheelEditorTab: some View {
+        HStack(spacing: 0) {
+            // Left: Profile sidebar with real App Icons
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("场景轮盘")
+                        .font(.headline)
+                    Spacer()
+                    addProfileMenuButton
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+
+                Divider()
+
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(vm.configuration.profiles) { profile in
+                            profileSidebarRow(profile)
+                        }
+                    }
+                    .padding(10)
+                }
+
+                Divider()
+
+                // Bottom bar ONLY for actions on the currently selected profile (no duplicate Add menu!)
+                HStack(spacing: 8) {
+                    if let idx = currentProfileIndex {
+                        let currentProfile = vm.configuration.profiles[idx]
+                        Menu {
+                            Button("导出为模板文件 (.json)...") {
+                                exportSingleTemplate(profile: currentProfile)
+                            }
+                            Button("复制社区投稿 JSON") {
+                                copyCommunitySubmissionJSON(profile: currentProfile)
+                            }
+                            Divider()
+                            Button("复制一份当前轮盘") {
+                                duplicateProfile(currentProfile)
+                            }
+                        } label: {
+                            Label("分享 / 复制", systemImage: "square.and.arrow.up")
+                                .font(.caption)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+
+                        Spacer()
+
+                        if vm.configuration.profiles.count > 1 && !currentProfile.isGlobalDefault {
+                            Button(role: .destructive) {
+                                deleteCurrentProfile(at: idx)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption)
+                            }
+                            .help("删除当前场景轮盘")
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            }
+            .frame(width: 220)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+
+            Divider()
+
+            // Center: Style A Interactive Radial Wheel Canvas (Level 1 / Level 2 / Level 3)
+            if let profileIndex = currentProfileIndex {
+                let currentLevel = vm.editingSubmenuPath.count + 1 // 1, 2, or 3
+                let activeItems = itemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath)
+
+                VStack(spacing: 12) {
+                    if vm.editingSubmenuPath.isEmpty {
+                        profileHeader(profileIndex: profileIndex)
+                    } else {
+                        breadcrumbHeader(profileIndex: profileIndex)
+                    }
+
+                    styleARadialEditorCanvas(
+                        profileIndex: profileIndex,
+                        currentLevel: currentLevel,
+                        items: activeItems
+                    )
+
+                    // Bottom action bar for current level
+                    HStack(spacing: 8) {
+                        Button {
+                            batchAddApps(profileIndex: profileIndex)
+                        } label: {
+                            Label("批量选 App", systemImage: "square.grid.2x2.fill")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(activeItems.count >= 12)
+
+                        if currentLevel < 3 {
+                            if let selIdx = currentActiveItemIndex(in: activeItems),
+                               selIdx < activeItems.count
+                            {
+                                let selectedItem = activeItems[selIdx]
+                                if selectedItem.isStaticSubmenu {
+                                    Button {
+                                        enterSubmenu(parentItem: selectedItem)
+                                    } label: {
+                                        Label("进入「\(selectedItem.title)」", systemImage: "arrow.right.circle.fill")
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                } else {
+                                    Button {
+                                        convertSelectedToSubmenu(profileIndex: profileIndex, itemIndex: selIdx)
+                                    } label: {
+                                        Label("为选中项建\(currentLevel == 1 ? "二级" : "三级")分组", systemImage: "folder.badge.plus")
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                        }
+
+                        Button {
+                            addSlice(profileIndex: profileIndex)
+                        } label: {
+                            Label("添加扇区", systemImage: "plus.circle")
+                        }
+                        .disabled(activeItems.count >= 12)
+
+                        if let itemIdx = currentActiveItemIndex(in: activeItems) {
+                            Divider().frame(height: 16)
+
+                            Button {
+                                moveSlice(profileIndex: profileIndex, from: itemIdx, delta: -1)
+                            } label: {
+                                Image(systemName: "arrow.left")
+                            }
+                            .help("前移扇区")
+                            .disabled(itemIdx == 0)
+
+                            Button {
+                                moveSlice(profileIndex: profileIndex, from: itemIdx, delta: 1)
+                            } label: {
+                                Image(systemName: "arrow.right")
+                            }
+                            .help("后移扇区")
+                            .disabled(itemIdx >= activeItems.count - 1)
+
+                            Button(role: .destructive) {
+                                removeSlice(profileIndex: profileIndex, at: itemIdx)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .help(currentLevel == 1 ? "删除选中扇区 (可 ⌘Z 撤销)" : "删除选中子项（删空将自动移除此分组，可 ⌘Z 撤销）")
+                            .disabled(currentLevel == 1 && activeItems.count <= 2)
+                        }
+                    }
+
+                    Text(
+                        currentLevel == 1
+                            ? "直接按住拖拽任意扇区到其他位置即可调换顺序；选中某扇区点「为选中项建二级分组」即可在它下面建子轮盘；双击带 ▸ 进入编辑。"
+                            : "第 \(currentLevel) 级弯月弧带：可直接拖拽扇区调序、点「批量选 App」多选加入，点中心圆返回上一级。"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+
+                    Spacer(minLength: 0)
+                }
+                .padding(16)
+                .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                Divider()
+
+                // Right: Full Inspector for Level 1, Level 2, or Level 3 item
+                if let itemIdx = currentActiveItemIndex(in: activeItems),
+                   let itemBinding = bindingForItem(profileIndex: profileIndex, path: vm.editingSubmenuPath, itemIndex: itemIdx)
+                {
+                    sliceInspector(
+                        itemBinding: itemBinding,
+                        itemIndex: itemIdx,
+                        currentLevel: currentLevel
+                    )
+                    .frame(width: 365)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                } else {
+                    ContentUnavailableView("请点击左侧扇区", systemImage: "cursorarrow.click")
+                        .frame(width: 365)
+                        .frame(maxHeight: .infinity)
+                }
+            } else {
+                ContentUnavailableView("暂无轮盘配置", systemImage: "circle.hexagongrid")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    // MARK: - Breadcrumb Header (Supports Level 1 -> Level 2 -> Level 3!)
+
+    private func breadcrumbHeader(profileIndex: Int) -> some View {
+        let profileName = vm.configuration.profiles[profileIndex].name
+        let titles = breadcrumbTitles(profileIndex: profileIndex, path: vm.editingSubmenuPath)
+
+        return HStack(spacing: 6) {
+            Button {
+                navigateUpOneLevel(profileIndex: profileIndex)
+            } label: {
+                Label("返回上一级", systemImage: "chevron.backward")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+            Button(profileName) {
+                vm.editingSubmenuPath = []
+                vm.selectedItemID = vm.configuration.profiles[profileIndex].items.first?.id
+            }
+            .buttonStyle(.link)
+            .font(.caption)
+
+            ForEach(Array(titles.enumerated()), id: \.offset) { idx, title in
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                if idx == titles.count - 1 {
+                    Text("\(title)（第 \(idx + 2) 级弧带）")
+                        .font(.caption.weight(.semibold))
+                } else {
+                    Button(title) {
+                        vm.editingSubmenuPath = Array(vm.editingSubmenuPath.prefix(idx + 1))
+                        vm.selectedItemID = itemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath).first?.id
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                }
+            }
+
+            Spacer()
+
+            Button(role: .destructive) {
+                deleteCurrentSubmenuGroup(profileIndex: profileIndex)
+            } label: {
+                Label("删除整个第 \(vm.editingSubmenuPath.count + 1) 级分组", systemImage: "trash")
+            }
+            .buttonStyle(.bordered)
+            .tint(.red)
+            .controlSize(.small)
+            .help("直接删除当前整个第 \(vm.editingSubmenuPath.count + 1) 级分组并返回上一级（可 ⌘Z 撤销）")
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func profileSidebarRow(_ profile: WheelProfile) -> some View {
+        let isSelected = (profile.id == vm.selectedProfileID) || (vm.selectedProfileID == nil && profile.id == vm.configuration.profiles.first?.id)
+        let appImg = primaryAppIcon(for: profile)
+
+        Button {
+            vm.selectedProfileID = profile.id
+            vm.editingSubmenuPath = []
+            vm.selectedItemID = profile.items.first?.id
+            vm.sliceHotkeyRecorder.stop()
+        } label: {
+            HStack(spacing: 10) {
+                if let appImg {
+                    Image(nsImage: appImg)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: 26, height: 26)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                } else if profile.isGlobalDefault {
+                    Image(nsImage: BrandIcon.appIconImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: 28, height: 28)
+                } else {
+                    Image(systemName: "app.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .frame(width: 26, height: 26)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(profile.name)
+                            .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                        if profile.isGlobalDefault {
+                            Text("默认")
+                                .font(.caption2)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(.tint.opacity(0.18)))
+                        }
+                    }
+                    Text(profile.isGlobalDefault ? "所有未匹配应用" : (profile.targetBundleIDs.first ?? "未绑定 App"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("复制一份") {
+                duplicateProfile(profile)
+            }
+            Button("导出分享模板 (.json)...") {
+                exportSingleTemplate(profile: profile)
+            }
+            Button("复制社区投稿 JSON") {
+                copyCommunitySubmissionJSON(profile: profile)
+            }
+            if !profile.isGlobalDefault && vm.configuration.profiles.count > 1,
+               let idx = vm.configuration.profiles.firstIndex(where: { $0.id == profile.id })
+            {
+                Divider()
+                Button("删除此轮盘", role: .destructive) {
+                    deleteCurrentProfile(at: idx)
+                }
+            }
+        }
+    }
+
+    private func profileHeader(profileIndex: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                TextField("轮盘名称", text: $vm.configuration.profiles[profileIndex].name)
+                    .textFieldStyle(.roundedBorder)
+
+                Toggle("设为全局默认", isOn: Binding(
+                    get: { vm.configuration.profiles[profileIndex].isGlobalDefault },
+                    set: { isOn in
+                        if isOn {
+                            for idx in vm.configuration.profiles.indices {
+                                vm.configuration.profiles[idx].isGlobalDefault = (idx == profileIndex)
+                            }
+                        } else {
+                            vm.configuration.profiles[profileIndex].isGlobalDefault = false
+                        }
+                    }
+                ))
+                .toggleStyle(.checkbox)
+            }
+
+            if !vm.configuration.profiles[profileIndex].isGlobalDefault {
+                HStack(spacing: 8) {
+                    TextField(
+                        "目标 App Bundle ID（逗号分隔）",
+                        text: Binding(
+                            get: { vm.configuration.profiles[profileIndex].targetBundleIDs.joined(separator: ", ") },
+                            set: { raw in
+                                vm.configuration.profiles[profileIndex].targetBundleIDs = raw
+                                    .split(separator: ",")
+                                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                                    .filter { !$0.isEmpty }
+                            }
+                        )
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+
+                    Button("选择 App...") {
+                        pickAppToBindProfile(profileIndex: profileIndex)
+                    }
+                    .controlSize(.small)
+                }
+
+                if vm.configuration.profiles[profileIndex].targetBundleIDs.contains(where: {
+                    $0.lowercased() == FrontmostAppContext.finderBundleID
+                }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.caption2)
+                            .foregroundStyle(.blue)
+                        Text("访达智能区分：在桌面或未选文件时自动呼出「全局轮盘」，仅在访达窗口选中文件时激活此盘")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if let conflict = higherPriorityConflict(for: profileIndex) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Text("「\(conflict.bundleID)」已被上方的「\(conflict.winnerName)」优先匹配，当前轮盘不会在该 App 弹出")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                        Spacer(minLength: 4)
+                        Button("设为优先") {
+                            promoteProfilePriority(profileIndex: profileIndex)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.orange)
+                        .controlSize(.mini)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
+        }
+    }
+
+    // MARK: - Style A Continuous Annular Ring Editor Canvas
+
+    private func styleARadialEditorCanvas(
+        profileIndex: Int,
+        currentLevel: Int,
+        items: [WheelItem]
+    ) -> some View {
+        let profile = vm.configuration.profiles[profileIndex]
+        let count = max(1, items.count)
+        let step = 360.0 / Double(count)
+        let rIn: CGFloat = 46
+        let rOut: CGFloat = 146
+        let rMid: Double = Double(rIn + rOut) / 2.0
+        let selectedIdx = currentActiveItemIndex(in: items)
+        let centerAppIcon = currentLevel == 1 ? primaryAppIcon(for: profile) : nil
+        let parentTitle = breadcrumbTitles(profileIndex: profileIndex, path: vm.editingSubmenuPath).last
+
+        return ZStack {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: currentLevel == 1
+                            ? [Color.blue.opacity(0.11), Color.purple.opacity(0.09), Color.cyan.opacity(0.11)]
+                            : (currentLevel == 2
+                                ? [Color.indigo.opacity(0.13), Color.cyan.opacity(0.12), Color.teal.opacity(0.10)]
+                                : [Color.purple.opacity(0.14), Color.pink.opacity(0.10), Color.orange.opacity(0.09)]),
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            // LAYER 0: Pure Liquid Glass background disc (strictly behind Layer 1 foreground!)
+            Group {
+                if #available(macOS 26.0, *) {
+                    GlassEffectContainer(spacing: 16) {
+                        Circle()
+                            .fill(Color.clear)
+                            .frame(width: rOut * 2, height: rOut * 2)
+                            .glassEffect(vm.configuration.appearance.glassStyle == .clear ? .clear : .regular, in: Circle())
+                            .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
+                    }
+                } else {
+                    Circle()
+                        .fill(vm.configuration.appearance.glassStyle == .clear ? .ultraThinMaterial : .regularMaterial)
+                        .frame(width: rOut * 2, height: rOut * 2)
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.48), lineWidth: 0.75))
+                        .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
+                }
+            }
+            .allowsHitTesting(false)
+            .zIndex(0)
+
+            // LAYER 1: Crisp Foreground (Highlights, Dividers, Clickable Slices, Center Hub)
+            ZStack {
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.36), lineWidth: 0.75)
+                    .frame(width: rOut * 2, height: rOut * 2)
+                Circle()
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
+                    .frame(width: rIn * 2, height: rIn * 2)
+
+                // Highlighted slice wedge (and live drag-drop target indicator!)
+                if let idx = selectedIdx, idx < items.count {
+                    let startDeg = Double(idx) * step - step / 2.0
+                    let itemTint = items[idx].tintHex.flatMap { Color(hex: $0) } ?? Color.accentColor
+                    let wedge = ConcentricArcBandShape(
+                        innerRadius: rIn + 1.5,
+                        outerRadius: rOut - 1.5,
+                        startDegrees: startDeg + 0.8,
+                        endDegrees: startDeg + step - 0.8,
+                        cornerRadius: 8
+                    )
+                    wedge.fill(itemTint.opacity(0.24))
+                    wedge.stroke(itemTint.opacity(0.78), lineWidth: 1.4)
+                }
+
+                if let dropIdx = vm.draggingOverIndex,
+                   let fromIdx = vm.draggingFromIndex,
+                   dropIdx != fromIdx,
+                   dropIdx < items.count
+                {
+                    let startDeg = Double(dropIdx) * step - step / 2.0
+                    let dropWedge = ConcentricArcBandShape(
+                        innerRadius: rIn + 2,
+                        outerRadius: rOut - 2,
+                        startDegrees: startDeg + 1.0,
+                        endDegrees: startDeg + step - 1.0,
+                        cornerRadius: 8
+                    )
+                    dropWedge.fill(Color.cyan.opacity(0.18))
+                    dropWedge.stroke(
+                        Color.accentColor,
+                        style: StrokeStyle(lineWidth: 2, dash: [5, 3])
+                    )
+                }
+
+                // 0.5pt hairline radial dividers
+                RadialDividersShape(
+                    innerRadius: rIn + 4,
+                    outerRadius: rOut - 4,
+                    anglesDegrees: (0..<count).map { Double($0) * step - step / 2.0 }
+                )
+                .stroke(Color.primary.opacity(0.15), lineWidth: 0.5)
+
+                // Interactive slice targets with direct Drag-to-Reorder!
+                ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                    let angleDeg = RadialGeometry.sliceCenterDegrees(index: idx, sliceCount: count)
+                    let pt = RadialGeometry.swiftUIPoint(angleDegrees: angleDeg, radius: rMid)
+                    let isSelected = item.id == vm.selectedItemID
+                    let isDraggingThis = vm.draggingFromIndex == idx
+
+                    VStack(spacing: 3) {
+                        ZStack {
+                            editorSliceIconView(for: item, isSelected: isSelected)
+                            if item.isStaticSubmenu {
+                                Image(systemName: "chevron.right.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.tint)
+                                    .offset(x: 17, y: -12)
+                            }
+                        }
+                        Text(item.title)
+                            .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .frame(maxWidth: 68)
+                        if let badge = shortActionBadge(for: item.action) {
+                            Text(badge)
+                                .font(.system(size: 8.5, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(width: 72, height: 64)
+                    .scaleEffect(isDraggingThis ? 1.12 : 1.0)
+                    .opacity(isDraggingThis ? 0.88 : 1.0)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        if currentLevel < 3 && item.isStaticSubmenu {
+                            enterSubmenu(parentItem: item)
+                        }
+                    }
+                    .onTapGesture(count: 1) {
+                        vm.selectedItemID = item.id
+                        vm.sliceHotkeyRecorder.stop()
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 10)
+                            .onChanged { value in
+                                if vm.draggingFromIndex == nil {
+                                    vm.draggingFromIndex = idx
+                                    vm.selectedItemID = item.id
+                                    vm.sliceHotkeyRecorder.stop()
+                                }
+                                vm.dragTranslation = value.translation
+                                // Compute pointer vector relative to wheel center (in AppKit +Y up coords)
+                                let draggedX = pt.x + value.translation.width
+                                let draggedY = -(pt.y + value.translation.height)
+                                let resolved = RadialGeometry.resolveSliceIndex(
+                                    origin: .zero,
+                                    cursor: Point2D(x: draggedX, y: draggedY),
+                                    sliceCount: count,
+                                    deadZoneRadius: 24,
+                                    previousIndex: vm.draggingOverIndex,
+                                    hysteresisDegrees: 2.0
+                                )
+                                vm.draggingOverIndex = resolved
+                            }
+                            .onEnded { _ in
+                                if let from = vm.draggingFromIndex,
+                                   let to = vm.draggingOverIndex,
+                                   from != to
+                                {
+                                    reorderSlice(profileIndex: profileIndex, from: from, to: to)
+                                }
+                                vm.draggingFromIndex = nil
+                                vm.draggingOverIndex = nil
+                                vm.dragTranslation = .zero
+                            }
+                    )
+                    .offset(
+                        x: pt.x + (isDraggingThis ? vm.dragTranslation.width : 0),
+                        y: pt.y + (isDraggingThis ? vm.dragTranslation.height : 0)
+                    )
+                    .zIndex(isDraggingThis ? 10 : 1)
+                }
+
+                // Center Hub
+                Button {
+                    if currentLevel > 1 {
+                        navigateUpOneLevel(profileIndex: profileIndex)
+                    } else if !profile.isGlobalDefault {
+                        pickAppToBindProfile(profileIndex: profileIndex)
+                    } else {
+                        pickAppAndAddProfile()
+                    }
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+
+                        if let parentTitle {
+                            VStack(spacing: 2) {
+                                Image(systemName: "chevron.backward")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.tint)
+                                Text(parentTitle)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .lineLimit(1)
+                                Text("返回第 \(currentLevel - 1) 级")
+                                    .font(.system(size: 8.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 6)
+                        } else if let centerAppIcon {
+                            Image(nsImage: centerAppIcon)
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .frame(width: 42, height: 42)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
+                        } else {
+                            VStack(spacing: 1) {
+                                Image(nsImage: BrandIcon.appIconImage)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .scaledToFit()
+                                    .frame(width: 36, height: 36)
+                                Text("全局")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .frame(width: 78, height: 78)
+                    .overlay {
+                        Circle().strokeBorder(Color.white.opacity(0.40), lineWidth: 1)
+                    }
+                    .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
+                }
+                .buttonStyle(.plain)
+                .help(
+                    currentLevel > 1
+                        ? "点击返回上一级轮盘"
+                        : (profile.isGlobalDefault ? "点击选择一个 App 创建专属轮盘" : "点击更换绑定的应用程序")
+                )
+            }
+            .zIndex(1)
+        }
+        .frame(height: 365)
+    }
+
+    @ViewBuilder
+    private func editorSliceIconView(for item: WheelItem, isSelected: Bool) -> some View {
+        switch item.icon {
+        case .sfSymbol(let name):
+            Image(systemName: name)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(isSelected ? (item.tintHex.flatMap { Color(hex: $0) } ?? Color.accentColor) : Color.primary)
+        case .emoji(let emoji):
+            Text(emoji)
+                .font(.system(size: 22))
+        case .svgCode(let code):
+            if let img = IconCache.shared.svgImage(code: code) {
+                Image(nsImage: img)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+            } else {
+                Image(systemName: "chevron.left.forwardslash.chevron.right")
+                    .font(.system(size: 18))
+            }
+        case .appBundle(let bundleID):
+            if let img = IconCache.shared.appIcon(bundleID: bundleID) {
+                Image(nsImage: img)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 28, height: 28)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Image(systemName: "app.fill")
+                    .font(.system(size: 20))
+            }
+        case .customImage(let path):
+            if let img = IconCache.shared.customImage(path: path) {
+                Image(nsImage: img)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Image(systemName: "photo")
+                    .font(.system(size: 19))
+            }
+        }
+    }
+
+    // MARK: - Right Slice Inspector (Shared for Levels 1, 2, and 3)
+
+    private func sliceInspector(
+        itemBinding: Binding<WheelItem>,
+        itemIndex: Int,
+        currentLevel: Int
+    ) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    editorSliceIconView(for: itemBinding.wrappedValue, isSelected: true)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Color.accentColor.opacity(0.12)))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("第 \(currentLevel) 级 · 扇区 #\(itemIndex + 1)")
+                            .font(.headline)
+                        Text(itemBinding.wrappedValue.action.kindLabel)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if !itemBinding.wrappedValue.isSubmenu {
+                        Button {
+                            onTestAction(itemBinding.wrappedValue)
+                        } label: {
+                            Label("试跑", systemImage: "play.fill")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help("立即测试执行该扇区动作")
+                    }
+                }
+
+                GroupBox("功能与快捷键设置") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("名称")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .leading)
+                            TextField("扇区显示标题", text: itemBinding.title)
+                                .textFieldStyle(.roundedBorder)
+                        }
+
+                        HStack {
+                            Text("功能")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .leading)
+                            actionTypePicker(binding: itemBinding.action, allowSubmenu: currentLevel < 3)
+                                .labelsHidden()
+                        }
+
+                        Divider()
+
+                        actionDetailEditor(
+                            binding: itemBinding.action,
+                            itemBinding: itemBinding,
+                            currentLevel: currentLevel
+                        )
+                    }
+                    .padding(6)
+                }
+
+                GroupBox("扇区图标与高亮色") {
+                    AppleIconColorPickerView(
+                        icon: itemBinding.icon,
+                        tintHex: itemBinding.tintHex,
+                        state: vm.iconColorPickerState
+                    ) {
+                        pickAppIcon(for: itemBinding)
+                    }
+                    .padding(6)
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private func actionTypePicker(binding: Binding<ActionPayload>, allowSubmenu: Bool) -> some View {
+        Picker("动作类型", selection: Binding<String>(
+            get: { actionKindTag(binding.wrappedValue) },
+            set: { newTag in
+                vm.sliceHotkeyRecorder.stop()
+                switch newTag {
+                case "hotkey": binding.wrappedValue = .hotkey(keyCode: 8, modifiers: ModifierMask.command)
+                case "app": binding.wrappedValue = .launchOrToggleApp(bundleID: "com.apple.Safari", appPath: nil)
+                case "path": binding.wrappedValue = .openPath(path: "~/Downloads", withAppBundleID: nil)
+                case "url": binding.wrappedValue = .openURL(template: "https://www.google.com/search?q={selection}")
+                case "snippet": binding.wrappedValue = .pasteSnippet(text: "", restoreClipboard: true)
+                case "transform": binding.wrappedValue = .transformClipboard(rule: .cleanPDFLineBreaks, autoPaste: true)
+                case "window": binding.wrappedValue = .windowAction(.leftHalf)
+                case "system": binding.wrappedValue = .systemAction(.colorSamplerHex)
+                case "office": binding.wrappedValue = .officeAction(.formatDocx(.universityOfficialDoc))
+                case "shiying": binding.wrappedValue = .shiyingAction(.saveToSheying)
+                case "menu": binding.wrappedValue = .appMenuCommand(menuPath: "文件 > 导出")
+                case "macro": binding.wrappedValue = .macro(steps: [
+                    MacroStep(title: "步骤 1：窗口左半屏", delayAfterMs: 120, action: .windowAction(.leftHalf)),
+                    MacroStep(title: "步骤 2：区域截图", delayAfterMs: 0, action: .systemAction(.screenshotToClipboard))
+                ])
+                case "shortcut": binding.wrappedValue = .runAppleShortcut(name: "", passSelection: false)
+                case "shell": binding.wrappedValue = .runShellCommand(command: "")
+                case "recentFiles": binding.wrappedValue = .recentFilesGroup(folderPath: "~/Downloads", limit: 6)
+                case "clipboardHistory": binding.wrappedValue = .clipboardHistoryGroup(limit: 6)
+                case "submenu": binding.wrappedValue = .submenu(items: [
+                    WheelItem(title: "子项 1", icon: .sfSymbol("star"), action: .hotkey(keyCode: 8, modifiers: ModifierMask.command)),
+                    WheelItem(title: "子项 2", icon: .sfSymbol("sparkles"), action: .systemAction(.colorSamplerHex))
+                ])
+                default: break
+                }
+            }
+        )) {
+            Text("模拟快捷键（按键录制）").tag("hotkey")
+            Text("启动 / 切换应用程序").tag("app")
+            if allowSubmenu {
+                Text("多级分组弧带（自由打组）").tag("submenu")
+                Text("动态分组：文件夹最近文件").tag("recentFiles")
+                Text("动态分组：剪贴板最近复制").tag("clipboardHistory")
+            }
+            Text("多步工作区连招 (Workspace Macro)").tag("macro")
+            Text("直达 App 顶部菜单命令").tag("menu")
+            Text("窗口快速分屏（左/右/铺满/居中）").tag("window")
+            Text("系统效率工具（取色/截图/外观/静音）").tag("system")
+            Text("办公文档自动化（转图/解压/Word排版/PDF/OCR）").tag("office")
+            Text("拾影 · 网页采集插件（Chrome → 捨影 / Eagle）").tag("shiying")
+            Text("打开文件 / 文件夹").tag("path")
+            Text("打开网址（支持 {selection}）").tag("url")
+            Text("插入文本片段").tag("snippet")
+            Text("剪贴板文本清洗").tag("transform")
+            Text("运行 Apple 快捷指令").tag("shortcut")
+            Text("运行 Shell 命令").tag("shell")
+        }
+    }
+
+    @ViewBuilder
+    private func actionDetailEditor(
+        binding: Binding<ActionPayload>,
+        itemBinding: Binding<WheelItem>,
+        currentLevel: Int
+    ) -> some View {
+        switch binding.wrappedValue {
+        case .hotkey(let keyCode, let modifiers):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("点击下方框后，直接在键盘按下组合键即可录制：")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HotkeyRecorderButton(
+                    keyCode: keyCode,
+                    modifiers: modifiers,
+                    recorder: vm.sliceHotkeyRecorder
+                ) { newCode, newMods in
+                    binding.wrappedValue = .hotkey(keyCode: newCode, modifiers: newMods)
+                }
+            }
+
+        case .launchOrToggleApp(let bundleID, let appPath):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    if let img = IconCache.shared.appIcon(bundleID: bundleID) {
+                        Image(nsImage: img)
+                            .resizable()
+                            .frame(width: 24, height: 24)
+                    }
+                    Button("从「应用程序」选择 App...") {
+                        pickAppForAction(itemBinding: itemBinding)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+                TextField("Bundle ID", text: Binding(
+                    get: { bundleID },
+                    set: { binding.wrappedValue = .launchOrToggleApp(bundleID: $0, appPath: appPath) }
+                ))
+                .textFieldStyle(.roundedBorder)
+                .font(.caption)
+
+                TextField("应用路径（可选）", text: Binding(
+                    get: { appPath ?? "" },
+                    set: { binding.wrappedValue = .launchOrToggleApp(bundleID: bundleID, appPath: $0.isEmpty ? nil : $0) }
+                ))
+                .textFieldStyle(.roundedBorder)
+                .font(.caption)
+            }
+
+        case .appMenuCommand(let menuPath):
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("菜单路径（用 > 分隔，如：图层 > 栅格化 或 File > Export）", text: Binding(
+                    get: { menuPath },
+                    set: { binding.wrappedValue = .appMenuCommand(menuPath: $0) }
+                ))
+                .textFieldStyle(.roundedBorder)
+                Text("无需软件内置快捷键，直接通过辅助功能触发当前前台 App 的顶部菜单栏命令（支持 Affinity / Safari / VS Code 等）。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+        case .macro(let steps):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("松手后按顺序自动执行以下全部步骤（一键搭建工作区）：")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                ForEach(Array(steps.enumerated()), id: \.element.id) { sIdx, step in
+                    HStack(spacing: 6) {
+                        Text("\(sIdx + 1).")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(step.title)
+                                .font(.caption.weight(.medium))
+                                .lineLimit(1)
+                            Text("\(step.action.kindLabel) · 间隔 \(step.delayAfterMs)ms")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(role: .destructive) {
+                            var updated = steps
+                            updated.remove(at: sIdx)
+                            binding.wrappedValue = .macro(steps: updated)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+                }
+
+                HStack(spacing: 6) {
+                    Button("+ 打开 App") {
+                        if let app = runAppOpenPanel(allowsMultiple: false).first {
+                            var updated = steps
+                            updated.append(MacroStep(
+                                title: "打开 \(app.name)",
+                                delayAfterMs: 250,
+                                action: .launchOrToggleApp(bundleID: app.bundleID, appPath: app.path)
+                            ))
+                            binding.wrappedValue = .macro(steps: updated)
+                        }
+                    }
+                    .controlSize(.small)
+
+                    Button("+ 打开目录") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = true
+                        panel.canChooseDirectories = true
+                        if panel.runModal() == .OK, let url = panel.url {
+                            var updated = steps
+                            updated.append(MacroStep(
+                                title: "打开 \(url.lastPathComponent)",
+                                delayAfterMs: 180,
+                                action: .openPath(path: url.path, withAppBundleID: nil)
+                            ))
+                            binding.wrappedValue = .macro(steps: updated)
+                        }
+                    }
+                    .controlSize(.small)
+
+                    Menu("+ 系统/分屏") {
+                        ForEach(WindowActionKind.allCases, id: \.self) { wk in
+                            Button(wk.displayName) {
+                                var updated = steps
+                                updated.append(MacroStep(title: wk.displayName, delayAfterMs: 120, action: .windowAction(wk)))
+                                binding.wrappedValue = .macro(steps: updated)
+                            }
+                        }
+                        Divider()
+                        ForEach(SystemActionKind.allCases, id: \.self) { sk in
+                            Button(sk.displayName) {
+                                var updated = steps
+                                updated.append(MacroStep(title: sk.displayName, delayAfterMs: 120, action: .systemAction(sk)))
+                                binding.wrappedValue = .macro(steps: updated)
+                            }
+                        }
+                    }
+                    .controlSize(.small)
+                }
+            }
+
+        case .recentFilesGroup(let folderPath, let limit):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    TextField("扫描文件夹（如 ~/Downloads）", text: Binding(
+                        get: { folderPath },
+                        set: { binding.wrappedValue = .recentFilesGroup(folderPath: $0, limit: limit) }
+                    ))
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+
+                    Button("选择目录...") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = false
+                        panel.canChooseDirectories = true
+                        if panel.runModal() == .OK, let url = panel.url {
+                            binding.wrappedValue = .recentFilesGroup(folderPath: url.path, limit: limit)
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                Stepper("动态展示最近 \(limit) 个文件", value: Binding(
+                    get: { limit },
+                    set: { binding.wrappedValue = .recentFilesGroup(folderPath: folderPath, limit: $0) }
+                ), in: 2...8)
+                Text("划入此扇区时自动在外侧展开该目录最新修改的文件弧带，松手直接打开。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+        case .clipboardHistoryGroup(let limit):
+            VStack(alignment: .leading, spacing: 8) {
+                Stepper("动态展示最近 \(limit) 条复制记录", value: Binding(
+                    get: { limit },
+                    set: { binding.wrappedValue = .clipboardHistoryGroup(limit: $0) }
+                ), in: 2...8)
+                Text("自动记录最近复制的文字、色值与链接（自动跳过密码等敏感内容），划入此扇区外侧即展开历史快贴弧带。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+        case .windowAction(let kind):
+            Picker("窗口排布动作", selection: Binding(
+                get: { kind },
+                set: { binding.wrappedValue = .windowAction($0) }
+            )) {
+                ForEach(WindowActionKind.allCases, id: \.self) { k in
+                    Text(k.displayName).tag(k)
+                }
+            }
+
+        case .systemAction(let kind):
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("系统工具动作", selection: Binding(
+                    get: { kind },
+                    set: { binding.wrappedValue = .systemAction($0) }
+                )) {
+                    ForEach(SystemActionKind.allCases, id: \.self) { k in
+                        Text(k.displayName).tag(k)
+                    }
+                }
+                if kind == .colorSamplerHex {
+                    Text("触发后呼出 macOS 原生放大镜取色器，点击屏幕任意像素即自动复制 #HEX 色值到剪贴板。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+        case .officeAction(let officeKind):
+            officeActionDetailEditor(officeKind: officeKind, binding: binding)
+
+        case .shiyingAction(let shiyingKind):
+            VStack(alignment: .leading, spacing: 8) {
+                Picker("拾影插件动作", selection: Binding<ShiYingActionKind>(
+                    get: { shiyingKind },
+                    set: { newKind in
+                        binding.wrappedValue = .shiyingAction(newKind)
+                        itemBinding.wrappedValue.icon = .sfSymbol(newKind.symbolName)
+                    }
+                )) {
+                    ForEach(ShiYingActionKind.allCases, id: \.self) { kind in
+                        Text(kind.displayName).tag(kind)
+                    }
+                }
+                Text("通过 ⌃⇧Y 指令通道联动「拾影 v1.7.4+」Chrome 扩展，原地触发且自动还原原剪贴板。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+        case .runAppleShortcut(let name, let passSelection):
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("快捷指令名称（与 Apple 快捷指令 App 完全一致）", text: Binding(
+                    get: { name },
+                    set: { binding.wrappedValue = .runAppleShortcut(name: $0, passSelection: passSelection) }
+                ))
+                .textFieldStyle(.roundedBorder)
+                Toggle("将当前选中文本作为输入传给快捷指令", isOn: Binding(
+                    get: { passSelection },
+                    set: { binding.wrappedValue = .runAppleShortcut(name: name, passSelection: $0) }
+                ))
+            }
+
+        case .runShellCommand(let command):
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Shell 命令（可用环境变量 $PRISMWHEEL_CLIPBOARD）：")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: Binding(
+                    get: { command },
+                    set: { binding.wrappedValue = .runShellCommand(command: $0) }
+                ))
+                .font(.system(.caption, design: .monospaced))
+                .frame(height: 68)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.15)))
+            }
+
+        case .openPath(let path, let withApp):
+            HStack {
+                TextField("文件/目录路径（支持 ~）", text: Binding(
+                    get: { path },
+                    set: { binding.wrappedValue = .openPath(path: $0, withAppBundleID: withApp) }
+                ))
+                .textFieldStyle(.roundedBorder)
+                .font(.caption)
+
+                Button("浏览...") {
+                    pickFileOrFolder(binding: binding, withApp: withApp)
+                }
+                .controlSize(.small)
+            }
+
+        case .openURL(let template):
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("URL 模板", text: Binding(
+                    get: { template },
+                    set: { binding.wrappedValue = .openURL(template: $0) }
+                ))
+                .textFieldStyle(.roundedBorder)
+                Text("可使用 {selection}（当前选中文本）或 {clipboard} 占位符")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+        case .pasteSnippet(let text, let restore):
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text("文本内容（支持 ⌘V 直接粘贴）")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        if let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty {
+                            vm.recordUndoSnapshot()
+                            binding.wrappedValue = .pasteSnippet(text: clip, restoreClipboard: restore)
+                        }
+                    } label: {
+                        Label("粘贴剪贴板", systemImage: "doc.on.clipboard")
+                            .font(.caption2)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .help("将当前系统剪贴板中的纯文本直接填入输入框")
+
+                    if !text.isEmpty {
+                        Button("清空") {
+                            vm.recordUndoSnapshot()
+                            binding.wrappedValue = .pasteSnippet(text: "", restoreClipboard: restore)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
+                }
+
+                TextEditor(text: Binding(
+                    get: { text },
+                    set: { binding.wrappedValue = .pasteSnippet(text: $0, restoreClipboard: restore) }
+                ))
+                .font(.body)
+                .frame(height: 96)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.15)))
+
+                Toggle("粘贴后自动恢复原剪贴板", isOn: Binding(
+                    get: { restore },
+                    set: { binding.wrappedValue = .pasteSnippet(text: text, restoreClipboard: $0) }
+                ))
+            }
+
+        case .transformClipboard(let rule, let autoPaste):
+            VStack(alignment: .leading, spacing: 8) {
+                Picker("清洗规则", selection: Binding(
+                    get: { rule },
+                    set: { binding.wrappedValue = .transformClipboard(rule: $0, autoPaste: autoPaste) }
+                )) {
+                    ForEach(TextTransformRule.allCases, id: \.self) { r in
+                        Text(r.displayName).tag(r)
+                    }
+                }
+                Toggle("清洗后自动替换粘贴", isOn: Binding(
+                    get: { autoPaste },
+                    set: { binding.wrappedValue = .transformClipboard(rule: rule, autoPaste: $0) }
+                ))
+            }
+
+        case .submenu(let subItems):
+            VStack(alignment: .leading, spacing: 10) {
+                Text("此分组当前包含 \(subItems.count) 个第 \(currentLevel + 1) 级弧带扇区。指针滑入此扇区即可立即在外圈绽放弯月玻璃弧带。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Button {
+                    enterSubmenu(parentItem: itemBinding.wrappedValue)
+                } label: {
+                    HStack {
+                        Image(systemName: "circle.hexagongrid.fill")
+                        Text("进入「\(itemBinding.wrappedValue.title)」编辑第 \(currentLevel + 1) 级弧带")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+
+                if let profileIndex = currentProfileIndex {
+                    let activeItems = itemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath)
+                    if let idx = activeItems.firstIndex(where: { $0.id == itemBinding.wrappedValue.id }) {
+                        Button(role: .destructive) {
+                            removeSlice(profileIndex: profileIndex, at: idx)
+                        } label: {
+                            HStack {
+                                Image(systemName: "trash")
+                                Text("删除此分组及全部 \(subItems.count) 个子项")
+                                Spacer()
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                        .disabled(currentLevel == 1 && activeItems.count <= 2)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func officeActionDetailEditor(
+        officeKind: OfficeActionKind,
+        binding: Binding<ActionPayload>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("办公工具", selection: Binding<String>(
+                get: { officeKindTag(officeKind) },
+                set: { tag in
+                    switch tag {
+                    case "img": binding.wrappedValue = .officeAction(.convertImages(format: .jpeg, maxWidth: nil))
+                    case "unzip": binding.wrappedValue = .officeAction(.batchUnzip)
+                    case "zip": binding.wrappedValue = .officeAction(.compressToZip)
+                    case "wordpdf": binding.wrappedValue = .officeAction(.wordToPDF)
+                    case "docx": binding.wrappedValue = .officeAction(.formatDocx(.universityOfficialDoc))
+                    case "mergepdf": binding.wrappedValue = .officeAction(.mergePDFsAndImages)
+                    case "compresspdf": binding.wrappedValue = .officeAction(.compressPDF(quality: 0.65))
+                    case "ocr": binding.wrappedValue = .officeAction(.screenshotOCR(cleanLineBreaks: true))
+                    case "prefixdate": binding.wrappedValue = .officeAction(.batchPrefixDate)
+                    case "archive": binding.wrappedValue = .officeAction(.archiveToDatedFolder)
+                    case "copypaths": binding.wrappedValue = .officeAction(.copySelectedPaths)
+                    default: break
+                    }
+                }
+            )) {
+                Text("图片格式转换与缩放").tag("img")
+                Text("批量解压缩（独立文件夹）").tag("unzip")
+                Text("打包选中文件为 ZIP").tag("zip")
+                Text("Word / Pages 文档导出 PDF").tag("wordpdf")
+                Text("学校标准 Word (.docx) 一键排版").tag("docx")
+                Text("多图 / PDF 一键合订").tag("mergepdf")
+                Text("PDF 轻量瘦身压缩").tag("compresspdf")
+                Text("离线截图 OCR 识字").tag("ocr")
+                Text("批量加今日日期前缀").tag("prefixdate")
+                Text("归档到今日文件夹").tag("archive")
+                Text("复制选中文件路径清单").tag("copypaths")
+            }
+
+            switch officeKind {
+            case .convertImages(let fmt, let maxWidth):
+                Picker("输出格式", selection: Binding(
+                    get: { fmt },
+                    set: { binding.wrappedValue = .officeAction(.convertImages(format: $0, maxWidth: maxWidth)) }
+                )) {
+                    ForEach(ImageOutputFormat.allCases, id: \.self) { f in
+                        Text(f.displayName).tag(f)
+                    }
+                }
+                Toggle("限制最大宽度（适合发文档/网页压缩）", isOn: Binding(
+                    get: { maxWidth != nil },
+                    set: { on in
+                        binding.wrappedValue = .officeAction(.convertImages(format: fmt, maxWidth: on ? 1920 : nil))
+                    }
+                ))
+                if let maxW = maxWidth {
+                    Stepper("最大宽度：\(maxW) px", value: Binding(
+                        get: { maxW },
+                        set: { binding.wrappedValue = .officeAction(.convertImages(format: fmt, maxWidth: $0)) }
+                    ), in: 640...4096, step: 160)
+                }
+
+            case .formatDocx(let spec):
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Button("国标公文/申报书") {
+                            binding.wrappedValue = .officeAction(.formatDocx(.universityOfficialDoc))
+                        }
+                        .controlSize(.small)
+                        Button("高校论文/报告") {
+                            binding.wrappedValue = .officeAction(.formatDocx(.universityAcademicPaper))
+                        }
+                        .controlSize(.small)
+                    }
+
+                    HStack(spacing: 6) {
+                        TextField("主标题字体", text: Binding(
+                            get: { spec.titleFont },
+                            set: { var s = spec; s.titleFont = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+                        Stepper("\(Int(spec.titleSizePt))pt", value: Binding(
+                            get: { spec.titleSizePt },
+                            set: { var s = spec; s.titleSizePt = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                        ), in: 12...36, step: 1)
+                        .font(.caption)
+                    }
+
+                    HStack(spacing: 6) {
+                        TextField("正文字体", text: Binding(
+                            get: { spec.bodyFont },
+                            set: { var s = spec; s.bodyFont = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+                        Stepper("\(Int(spec.bodySizePt))pt", value: Binding(
+                            get: { spec.bodySizePt },
+                            set: { var s = spec; s.bodySizePt = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                        ), in: 9...24, step: 1)
+                        .font(.caption)
+                    }
+
+                    HStack(spacing: 6) {
+                        TextField("一级标题字体", text: Binding(
+                            get: { spec.heading1Font },
+                            set: { var s = spec; s.heading1Font = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+                        TextField("二级标题字体", text: Binding(
+                            get: { spec.heading2Font },
+                            set: { var s = spec; s.heading2Font = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+                    }
+
+                    Stepper("固定行距：\(Int(spec.lineSpacingPt)) 磅", value: Binding(
+                        get: { spec.lineSpacingPt },
+                        set: { var s = spec; s.lineSpacingPt = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                    ), in: 14...42, step: 1)
+                    .font(.caption)
+
+                    Stepper("正文首行缩进：\(spec.firstLineIndentChars) 字符", value: Binding(
+                        get: { spec.firstLineIndentChars },
+                        set: { var s = spec; s.firstLineIndentChars = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                    ), in: 0...4)
+                    .font(.caption)
+
+                    HStack(spacing: 4) {
+                        Text("页边距(cm)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        marginField("上", value: spec.marginTopCm) { v in
+                            var s = spec; s.marginTopCm = v; binding.wrappedValue = .officeAction(.formatDocx(s))
+                        }
+                        marginField("下", value: spec.marginBottomCm) { v in
+                            var s = spec; s.marginBottomCm = v; binding.wrappedValue = .officeAction(.formatDocx(s))
+                        }
+                        marginField("左", value: spec.marginLeftCm) { v in
+                            var s = spec; s.marginLeftCm = v; binding.wrappedValue = .officeAction(.formatDocx(s))
+                        }
+                        marginField("右", value: spec.marginRightCm) { v in
+                            var s = spec; s.marginRightCm = v; binding.wrappedValue = .officeAction(.formatDocx(s))
+                        }
+                    }
+
+                    Toggle("自动清除多余空行与杂乱底色", isOn: Binding(
+                        get: { spec.removeBlankLines },
+                        set: { var s = spec; s.removeBlankLines = $0; binding.wrappedValue = .officeAction(.formatDocx(s)) }
+                    ))
+                    .font(.caption)
+
+                    Text("安全保证：始终在同目录生成 *_已规范排版.docx，绝不覆盖原稿。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+            case .compressPDF(let quality):
+                Slider(
+                    value: Binding(
+                        get: { quality },
+                        set: { binding.wrappedValue = .officeAction(.compressPDF(quality: $0)) }
+                    ),
+                    in: 0.35...0.90,
+                    step: 0.05
+                ) {
+                    Text("压缩画质：\(Int(quality * 100))%")
+                }
+
+            case .screenshotOCR(let clean):
+                Toggle("自动清理识别结果中的多余换行", isOn: Binding(
+                    get: { clean },
+                    set: { binding.wrappedValue = .officeAction(.screenshotOCR(cleanLineBreaks: $0)) }
+                ))
+                Text("调用 macOS 原生 Vision 引擎离线识别中英文，零第三方依赖。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+            default:
+                Text("在访达选中文件后触发即可直接处理；若未选中文件会自动弹出文件选择框。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func marginField(_ label: String, value: Double, onChange: @escaping (Double) -> Void) -> some View {
+        HStack(spacing: 2) {
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+            TextField("", value: Binding(get: { value }, set: { onChange(max(0.5, min(6.0, $0))) }), format: .number.precision(.fractionLength(1...2)))
+                .textFieldStyle(.roundedBorder)
+                .font(.caption2)
+                .frame(width: 40)
+        }
+    }
+
+    private func officeKindTag(_ kind: OfficeActionKind) -> String {
+        switch kind {
+        case .convertImages: return "img"
+        case .batchUnzip: return "unzip"
+        case .compressToZip: return "zip"
+        case .wordToPDF: return "wordpdf"
+        case .formatDocx: return "docx"
+        case .mergePDFsAndImages: return "mergepdf"
+        case .compressPDF: return "compresspdf"
+        case .screenshotOCR: return "ocr"
+        case .batchPrefixDate: return "prefixdate"
+        case .archiveToDatedFolder: return "archive"
+        case .copySelectedPaths: return "copypaths"
+        }
+    }
+
+    // MARK: - Tab 2: Three Independent Device Trigger Cards + Liquid Glass Appearance
+
+    private var triggerAndAppearanceTab: some View {
+        Form {
+            // Card 1: Keyboard Trigger
+            Section {
+                Toggle("开启键盘呼出", isOn: $vm.configuration.trigger.enableKeyboardTrigger)
+
+                if vm.configuration.trigger.enableKeyboardTrigger {
+                    Picker("键盘触发方式", selection: $vm.configuration.trigger.kind) {
+                        Text("单修饰键长按（推荐：长按 ⌘ 0.5 秒）").tag(TriggerKind.longPressModifier)
+                        Text("快速双击修饰键（如双击 ⌥ 立即弹出）").tag(TriggerKind.doubleTapModifier)
+                        Text("组合快捷键（修饰键 + 主键）").tag(TriggerKind.hotkeyCombo)
+                    }
+
+                    if vm.configuration.trigger.kind == .longPressModifier {
+                        Slider(
+                            value: Binding(
+                                get: { Double(vm.configuration.trigger.holdDurationMs) },
+                                set: { vm.configuration.trigger.holdDurationMs = Int($0) }
+                            ),
+                            in: 200...1500,
+                            step: 100
+                        ) {
+                            Text(String(format: "长按时长：%.1f 秒", Double(vm.configuration.trigger.holdDurationMs) / 1000.0))
+                        }
+
+                        modifierKeycapsRow(
+                            title: "目标修饰键",
+                            mask: $vm.configuration.trigger.modifiers
+                        )
+
+                        Text("仅在单独按住选中修饰键且未按其他键或点击鼠标时触发，不影响 ⌘C / ⌘V / ⌘Tab。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else if vm.configuration.trigger.kind == .doubleTapModifier {
+                        modifierKeycapsRow(
+                            title: "双击修饰键",
+                            mask: $vm.configuration.trigger.modifiers
+                        )
+
+                        Text("在 0.36 秒内连续轻拍两次选中修饰键即可立即弹出轮盘（弹出后保持打开，轻移光标点击触发）。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        HotkeyRecorderButton(
+                            keyCode: vm.configuration.trigger.keyCode,
+                            modifiers: vm.configuration.trigger.modifiers,
+                            recorder: vm.globalTriggerRecorder
+                        ) { newCode, newMods in
+                            vm.configuration.trigger.keyCode = newCode
+                            vm.configuration.trigger.modifiers = newMods
+                        }
+                    }
+
+                    if vm.configuration.trigger.kind != .doubleTapModifier {
+                        Picker("按住交互方式", selection: $vm.configuration.trigger.mode) {
+                            Text("按住唤起 → 划向扇区 → 松开即执行（盲操推荐）").tag(TriggerMode.holdAndRelease)
+                            Text("唤起后保持打开 → 移动光标点击执行（Tap-Click）").tag(TriggerMode.tapAndClick)
+                        }
+                    }
+                }
+            } header: {
+                deviceSectionHeader(
+                    icon: "keyboard",
+                    title: "键盘呼出",
+                    badge: vm.configuration.trigger.keyboardSummary,
+                    isEnabled: vm.configuration.trigger.enableKeyboardTrigger
+                )
+            }
+
+            // Card 2: Dedicated Apple Trackpad Trigger
+            Section {
+                Toggle("开启苹果触控板专属呼出", isOn: $vm.configuration.trigger.enableTrackpadTrigger)
+
+                if vm.configuration.trigger.enableTrackpadTrigger {
+                    Picker("触控板触发手势", selection: $vm.configuration.trigger.trackpadTriggerKind) {
+                        ForEach(TrackpadTriggerKind.allCases, id: \.self) { kind in
+                            Text(kind.displayName).tag(kind)
+                        }
+                    }
+
+                    if vm.configuration.trigger.trackpadTriggerKind == .forceTouch {
+                        Text("提示：用力按下触控板（感受到第二段清脆反馈）立即出盘；建议在「系统设置 → 触控板」关闭“用力点按查询”以避免重叠。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else if vm.configuration.trigger.trackpadTriggerKind == .modifierClick {
+                        modifierKeycapsRow(
+                            title: "搭配修饰键",
+                            mask: $vm.configuration.trigger.trackpadClickModifiers
+                        )
+
+                        if vm.configuration.trigger.enableKeyboardTrigger
+                            && vm.configuration.trigger.kind == .longPressModifier
+                            && vm.configuration.trigger.modifiers == vm.configuration.trigger.trackpadClickModifiers
+                        {
+                            Label("建议与键盘长按错开不同修饰键（例如键盘用 ⌘、触控板点按用 ⌥），体验更清爽。", systemImage: "info.circle")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        } else {
+                            Text("按住选中修饰键并轻点触控板即刻出盘（100% 公开 API，零系统手势冲突）。")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if vm.configuration.trigger.trackpadTriggerKind == .threeFingerTap {
+                        Text("单手三指轻拍触控板即出盘，随后单指滑动并点击执行（无需碰键盘；基于本机 Multitouch 监听）。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Picker("触控板呼出目标", selection: Binding<UUID?>(
+                        get: { vm.configuration.trigger.trackpadTriggerProfileID },
+                        set: { vm.configuration.trigger.trackpadTriggerProfileID = $0 }
+                    )) {
+                        Text("跟随当前前台 App 自动切换（默认）").tag(UUID?.none)
+                        Divider()
+                        ForEach(vm.configuration.profiles) { profile in
+                            Text("固定呼出：\(profile.name)").tag(Optional(profile.id))
+                        }
+                    }
+                }
+            } header: {
+                deviceSectionHeader(
+                    icon: "hand.tap",
+                    title: "苹果触控板呼出",
+                    badge: vm.configuration.trigger.trackpadSummary,
+                    isEnabled: vm.configuration.trigger.enableTrackpadTrigger
+                )
+            }
+
+            // Card 3: Dedicated Mouse Button Trigger
+            Section {
+                Toggle("开启鼠标按键零延迟呼出", isOn: $vm.configuration.trigger.enableMouseButtonTrigger)
+
+                if vm.configuration.trigger.enableMouseButtonTrigger {
+                    Picker("鼠标触发按键", selection: $vm.configuration.trigger.mouseButton) {
+                        ForEach(MouseTriggerButton.allCases, id: \.self) { btn in
+                            Text(btn.displayName).tag(btn)
+                        }
+                    }
+
+                    Picker("鼠标按键呼出目标", selection: Binding<UUID?>(
+                        get: { vm.configuration.trigger.mouseTriggerProfileID },
+                        set: { vm.configuration.trigger.mouseTriggerProfileID = $0 }
+                    )) {
+                        Text("跟随当前前台 App 自动切换（默认）").tag(UUID?.none)
+                        Divider()
+                        ForEach(vm.configuration.profiles) { profile in
+                            Text("固定呼出：\(profile.name)").tag(Optional(profile.id))
+                        }
+                    }
+                }
+            } header: {
+                deviceSectionHeader(
+                    icon: "computermouse",
+                    title: "鼠标中键 / 侧键呼出",
+                    badge: vm.configuration.trigger.mouseSummary,
+                    isEnabled: vm.configuration.trigger.enableMouseButtonTrigger
+                )
+            }
+
+            // Card 4: Liquid Glass Appearance + Collapsible Advanced Geometry
+            Section("液态玻璃外观与触觉反馈") {
+                Picker("macOS 26 液态玻璃质感", selection: $vm.configuration.appearance.glassStyle) {
+                    Text("Regular（标准通透磨砂液态玻璃）").tag(GlassStyleOption.regular)
+                    Text("Clear（极简清透高折射玻璃）").tag(GlassStyleOption.clear)
+                }
+                Toggle("显示扇区文字标签", isOn: $vm.configuration.appearance.showSliceLabels)
+                Toggle("触控板切换扇区/层级微震动反馈（Haptics）", isOn: $vm.configuration.trigger.enableHaptics)
+
+                DisclosureGroup("高级几何微调", isExpanded: $vm.showAdvancedGeometry) {
+                    Slider(value: $vm.configuration.trigger.deadZoneRadius, in: 26...46, step: 2) {
+                        Text("中心 App 图标死区半径：\(Int(vm.configuration.trigger.deadZoneRadius)) pt")
+                    }
+                    Slider(value: $vm.configuration.trigger.ringRadius, in: 96...132, step: 4) {
+                        Text("一级主环外半径：\(Int(vm.configuration.trigger.ringRadius)) pt")
+                    }
+                }
+            }
+
+            // Card 5: System Integration
+            Section("系统集成") {
+                Toggle("开机登录时自动启动 PrismWheel", isOn: Binding(
+                    get: { vm.launchAtLogin },
+                    set: { enabled in
+                        if LaunchAtLoginManager.setEnabled(enabled) {
+                            vm.launchAtLogin = enabled
+                            vm.statusMessage = enabled ? "已开启开机自启" : "已关闭开机自启"
+                        } else {
+                            vm.statusMessage = "开机自启设置失败（请确认应用位于 /Applications）"
+                        }
+                    }
+                ))
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func deviceSectionHeader(icon: String, title: String, badge: String, isEnabled: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+            Text(title)
+            Spacer()
+            Text(badge)
+                .font(.caption2.weight(.medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(isEnabled ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.07)))
+                .foregroundStyle(isEnabled ? Color.accentColor : Color.secondary)
+        }
+    }
+
+    /// Clean macOS keycap pill selector replacing ambiguous horizontal switches.
+    private func modifierKeycapsRow(title: String, mask: Binding<UInt64>) -> some View {
+        let keys: [(symbol: String, label: String, bit: UInt64)] = [
+            ("⌘", "Command", ModifierMask.command),
+            ("⌥", "Option", ModifierMask.option),
+            ("⌃", "Control", ModifierMask.control),
+            ("⇧", "Shift", ModifierMask.shift)
+        ]
+
+        return HStack(spacing: 10) {
+            Text(title)
+            Spacer()
+            HStack(spacing: 6) {
+                ForEach(keys, id: \.bit) { key in
+                    let isSelected = (mask.wrappedValue & key.bit) != 0
+                    Button {
+                        var updated = mask.wrappedValue
+                        if isSelected {
+                            // Keep at least one modifier selected
+                            let candidate = updated & ~key.bit
+                            if candidate != 0 { updated = candidate }
+                        } else {
+                            updated |= key.bit
+                        }
+                        mask.wrappedValue = updated
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(key.symbol)
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(key.label)
+                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .regular))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                        )
+                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: 0.75)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: - Tab 3: Permissions, Performance & JSON Import/Export
+
+    private var diagnosticsTab: some View {
+        Form {
+            Section("系统权限与安全输入状态") {
+                LabeledContent("输入监控（Input Monitoring）", value: permissionManager.hasInputMonitoring ? "已授权" : "未授权")
+                LabeledContent("辅助功能（Accessibility）", value: permissionManager.hasAccessibility ? "已授权" : "未授权")
+                LabeledContent("安全输入模式（Secure Input）", value: permissionManager.isSecureInputEnabled ? "已激活（受限）" : "正常")
+                Button("打开权限引导窗口") {
+                    onOpenOnboarding()
+                }
+            }
+
+            Section("热唤起延迟实时指标（SLA 目标 P95 ≤ 16ms）") {
+                let metrics = SignpostMetrics.shared
+                LabeledContent("已采样次数", value: "\(metrics.recentHotLatenciesMs.count)")
+                LabeledContent(
+                    "平均延迟",
+                    value: metrics.averageLatencyMs.map { String(format: "%.2f ms", $0) } ?? "暂无采样"
+                )
+                LabeledContent(
+                    "P95 延迟",
+                    value: metrics.p95LatencyMs.map { String(format: "%.2f ms", $0) } ?? "暂无采样"
+                )
+            }
+
+            Section("配置备份与迁移（JSON）") {
+                HStack {
+                    Button("导出配置 JSON...") { exportJSON() }
+                    Button("导入配置 JSON...") { importJSON() }
+                    Button("恢复出厂默认预设（含 3 级示例与动态分组）", role: .destructive) {
+                        vm.configuration = .starterDefault()
+                        vm.editingSubmenuPath = []
+                        vm.selectedProfileID = vm.configuration.profiles.first?.id
+                        vm.selectedItemID = vm.configuration.profiles.first?.items.first?.id
+                        saveNow()
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { permissionManager.refresh() }
+    }
+
+    // MARK: - 3-Level Path Tree Helpers
+
+    private func enterSubmenu(parentItem: WheelItem) {
+        guard case .submenu(let children) = parentItem.action, vm.editingSubmenuPath.count < 2 else { return }
+        vm.sliceHotkeyRecorder.stop()
+        vm.editingSubmenuPath.append(parentItem.id)
+        vm.selectedItemID = children.first?.id
+    }
+
+    private func navigateUpOneLevel(profileIndex: Int) {
+        vm.sliceHotkeyRecorder.stop()
+        let popped = vm.editingSubmenuPath.popLast()
+        if let popped {
+            vm.selectedItemID = popped
+        } else {
+            vm.selectedItemID = vm.configuration.profiles[profileIndex].items.first?.id
+        }
+    }
+
+    private func breadcrumbTitles(profileIndex: Int, path: [UUID]) -> [String] {
+        var result: [String] = []
+        var list = vm.configuration.profiles[profileIndex].items
+        for id in path {
+            guard let item = list.first(where: { $0.id == id }) else { break }
+            result.append(item.title)
+            if case .submenu(let children) = item.action {
+                list = children
+            } else {
+                break
+            }
+        }
+        return result
+    }
+
+    private func itemsAtPath(profileIndex: Int, path: [UUID]) -> [WheelItem] {
+        var list = vm.configuration.profiles[profileIndex].items
+        for id in path {
+            guard let item = list.first(where: { $0.id == id }),
+                  case .submenu(let children) = item.action
+            else { return [] }
+            list = children
+        }
+        return list
+    }
+
+    private func mutateItemsAtPath(
+        profileIndex: Int,
+        path: [UUID],
+        transform: (inout [WheelItem]) -> Void
+    ) {
+        func apply(to list: inout [WheelItem], remaining: ArraySlice<UUID>) {
+            guard let head = remaining.first else {
+                transform(&list)
+                return
+            }
+            guard let idx = list.firstIndex(where: { $0.id == head }),
+                  case .submenu(var children) = list[idx].action
+            else { return }
+            apply(to: &children, remaining: remaining.dropFirst())
+            list[idx].action = .submenu(items: children)
+        }
+        apply(to: &vm.configuration.profiles[profileIndex].items, remaining: path[...])
+    }
+
+    private func bindingForItem(
+        profileIndex: Int,
+        path: [UUID],
+        itemIndex: Int
+    ) -> Binding<WheelItem>? {
+        let items = itemsAtPath(profileIndex: profileIndex, path: path)
+        guard itemIndex < items.count else { return nil }
+        return Binding<WheelItem>(
+            get: {
+                let current = itemsAtPath(profileIndex: profileIndex, path: path)
+                guard itemIndex < current.count else {
+                    return WheelItem(title: "", action: .hotkey(keyCode: 8, modifiers: ModifierMask.command))
+                }
+                return current[itemIndex]
+            },
+            set: { updated in
+                mutateItemsAtPath(profileIndex: profileIndex, path: path) { list in
+                    guard itemIndex < list.count else { return }
+                    list[itemIndex] = updated
+                }
+            }
+        )
+    }
+
+    private func currentActiveItemIndex(in items: [WheelItem]) -> Int? {
+        if let id = vm.selectedItemID, let idx = items.firstIndex(where: { $0.id == id }) {
+            return idx
+        }
+        return items.isEmpty ? nil : 0
+    }
+
+    // MARK: - App & File Pickers
+
+    private func primaryAppIcon(for profile: WheelProfile) -> NSImage? {
+        for bundleID in profile.targetBundleIDs {
+            if let img = IconCache.shared.appIcon(bundleID: bundleID) {
+                return img
+            }
+        }
+        return nil
+    }
+
+    private var addProfileMenuButton: some View {
+        Menu {
+            addProfileMenuContent
+        } label: {
+            Image(systemName: "plus")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("从正在运行的 App 一键创建、浏览应用程序或导入模板")
+    }
+
+    @ViewBuilder
+    private var addProfileMenuContent: some View {
+        // 1. Nested submenu so running apps NEVER stretch the primary menu!
+        let running = runningRegularApps()
+        Menu("捕获正在运行的 App（\(running.count)）") {
+            if running.isEmpty {
+                Text("暂无可捕获的应用")
+            } else {
+                ForEach(running, id: \.bundleID) { app in
+                    Button(app.name) {
+                        addProfileForApp(name: app.name, bundleID: app.bundleID)
+                    }
+                }
+            }
+        }
+
+        // 2. Browse /Applications
+        Button("从「应用程序」文件夹浏览...") {
+            pickAppAndAddProfile()
+        }
+
+        // 3. Curated Role & Inspiration Presets (7 templates)
+        Menu("职业与灵感预设模板") {
+            ForEach(PresetCatalog.allPresets) { entry in
+                Button(entry.menuTitle) {
+                    appendPresetProfile(entry.buildProfile())
+                }
+            }
+        }
+
+        Divider()
+
+        // 4. Zero-cost Static JSON Community Templates Browser
+        Button {
+            vm.showCommunityBrowser = true
+        } label: {
+            Label("浏览社区模板...", systemImage: "globe.asia.australia")
+        }
+    }
+
+    private func runningRegularApps() -> [(name: String, bundleID: String)] {
+        let ownID = Bundle.main.bundleIdentifier
+        var seen: Set<String> = []
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { app -> (String, String)? in
+                guard let id = app.bundleIdentifier, id != ownID, !seen.contains(id) else { return nil }
+                seen.insert(id)
+                let name = app.localizedName ?? id
+                return (name, id)
+            }
+            .sorted { $0.0.localizedCaseInsensitiveCompare($1.0) == .orderedAscending }
+    }
+
+    private func addProfileForApp(name: String, bundleID: String) {
+        if let existing = vm.configuration.profiles.first(where: { $0.targetBundleIDs.contains(bundleID) }) {
+            vm.selectedProfileID = existing.id
+            vm.editingSubmenuPath = []
+            vm.selectedItemID = existing.items.first?.id
+            vm.statusMessage = "已切换到现有的「\(existing.name)」"
+            return
+        }
+        let profile = WheelProfile(
+            name: "\(name) 专属",
+            isGlobalDefault: false,
+            targetBundleIDs: [bundleID],
+            items: [
+                WheelItem(title: "复制", icon: .sfSymbol("doc.on.doc"), action: .hotkey(keyCode: 8, modifiers: ModifierMask.command)),
+                WheelItem(title: "粘贴", icon: .sfSymbol("doc.on.clipboard"), action: .hotkey(keyCode: 9, modifiers: ModifierMask.command)),
+                WheelItem(title: "撤销", icon: .sfSymbol("arrow.uturn.backward"), action: .hotkey(keyCode: 6, modifiers: ModifierMask.command)),
+                WheelItem(title: "保存", icon: .sfSymbol("square.and.arrow.down"), action: .hotkey(keyCode: 1, modifiers: ModifierMask.command)),
+                WheelItem(title: "取色 #HEX", icon: .sfSymbol("eyedropper"), action: .systemAction(.colorSamplerHex)),
+                WheelItem(title: "左半屏", icon: .sfSymbol("rectangle.lefthalf.filled"), action: .windowAction(.leftHalf))
+            ]
+        )
+        appendPresetProfile(profile)
+    }
+
+    private func higherPriorityConflict(for profileIndex: Int) -> (winnerName: String, bundleID: String)? {
+        guard profileIndex > 0, profileIndex < vm.configuration.profiles.count else { return nil }
+        let current = vm.configuration.profiles[profileIndex]
+        guard !current.isGlobalDefault else { return nil }
+        let currentIDs = Set(current.targetBundleIDs.map { $0.lowercased() })
+        guard !currentIDs.isEmpty else { return nil }
+
+        for earlierIdx in 0..<profileIndex {
+            let earlier = vm.configuration.profiles[earlierIdx]
+            guard !earlier.isGlobalDefault else { continue }
+            if let matched = earlier.targetBundleIDs.first(where: { currentIDs.contains($0.lowercased()) }) {
+                return (earlier.name, matched)
+            }
+        }
+        return nil
+    }
+
+    private func promoteProfilePriority(profileIndex: Int) {
+        guard profileIndex < vm.configuration.profiles.count else { return }
+        vm.recordUndoSnapshot()
+        let moved = vm.configuration.profiles.remove(at: profileIndex)
+        let insertIdx = vm.configuration.profiles.firstIndex(where: { !$0.isGlobalDefault }) ?? 0
+        vm.configuration.profiles.insert(moved, at: insertIdx)
+        vm.selectedProfileID = moved.id
+        saveNow()
+        vm.statusMessage = "已将「\(moved.name)」置顶为最高匹配优先级"
+    }
+
+    private func appendPresetProfile(_ profile: WheelProfile) {
+        vm.recordUndoSnapshot()
+        var copy = profile
+        copy.id = UUID()
+        copy.isGlobalDefault = false
+        copy.name = uniqueProfileName(base: copy.name)
+        // Insert right after the Global Default so newly imported dedicated wheels take priority over older generic ones!
+        let insertIdx = vm.configuration.profiles.firstIndex(where: { !$0.isGlobalDefault }) ?? vm.configuration.profiles.count
+        vm.configuration.profiles.insert(copy, at: insertIdx)
+        vm.editingSubmenuPath = []
+        vm.selectedProfileID = copy.id
+        vm.selectedItemID = copy.items.first?.id
+        saveNow()
+    }
+
+    private func duplicateProfile(_ profile: WheelProfile) {
+        var copy = profile
+        copy.id = UUID()
+        copy.isGlobalDefault = false
+        copy.name = uniqueProfileName(base: "\(profile.name) 副本")
+        vm.configuration.profiles.append(copy)
+        vm.editingSubmenuPath = []
+        vm.selectedProfileID = copy.id
+        vm.selectedItemID = copy.items.first?.id
+        saveNow()
+    }
+
+    private func uniqueProfileName(base: String) -> String {
+        let existing = Set(vm.configuration.profiles.map(\.name))
+        if !existing.contains(base) { return base }
+        var suffix = 2
+        while existing.contains("\(base) \(suffix)") {
+            suffix += 1
+        }
+        return "\(base) \(suffix)"
+    }
+
+    private func exportSingleTemplate(profile: WheelProfile) {
+        let template = CommunityTemplate(
+            id: "user-\(UUID().uuidString.prefix(8).lowercased())",
+            name: profile.name,
+            author: NSFullUserName().isEmpty ? "PrismWheel User" : NSFullUserName(),
+            category: .productivity,
+            summary: "由 PrismWheel 导出的自定义轮盘模板（\(profile.items.count) 扇区）",
+            tags: profile.targetBundleIDs,
+            profile: profile
+        )
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "\(profile.name).prismwheel.json"
+        if panel.runModal() == .OK, let url = panel.url {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            if let data = try? encoder.encode(template) {
+                try? data.write(to: url, options: [.atomic])
+                vm.statusMessage = "已导出模板「\(profile.name)」"
+                FeedbackHUDController.shared.show(message: "已导出模板「\(profile.name)」", symbol: "square.and.arrow.up")
+            }
+        }
+    }
+
+    private func copyCommunitySubmissionJSON(profile: WheelProfile) {
+        let template = CommunityTemplate(
+            id: "community-\(UUID().uuidString.prefix(8).lowercased())",
+            name: profile.name,
+            author: NSFullUserName().isEmpty ? "PrismWheel User" : NSFullUserName(),
+            category: .productivity,
+            summary: "社区分享轮盘模板（\(profile.items.count) 个主扇区）",
+            tags: profile.targetBundleIDs,
+            profile: profile
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(template),
+              let text = String(data: data, encoding: .utf8)
+        else { return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        vm.statusMessage = "已复制社区投稿 JSON"
+        FeedbackHUDController.shared.show(message: "已复制模板 JSON 到剪贴板", symbol: "doc.on.clipboard")
+    }
+
+    private func pickAppAndAddProfile() {
+        guard let picked = runAppOpenPanel(allowsMultiple: false).first else { return }
+        let profile = WheelProfile(
+            name: "\(picked.name) 专属",
+            isGlobalDefault: false,
+            targetBundleIDs: [picked.bundleID],
+            items: [
+                WheelItem(title: "复制", icon: .sfSymbol("doc.on.doc"), action: .hotkey(keyCode: 8, modifiers: ModifierMask.command)),
+                WheelItem(title: "粘贴", icon: .sfSymbol("doc.on.clipboard"), action: .hotkey(keyCode: 9, modifiers: ModifierMask.command)),
+                WheelItem(title: "撤销", icon: .sfSymbol("arrow.uturn.backward"), action: .hotkey(keyCode: 6, modifiers: ModifierMask.command)),
+                WheelItem(title: "保存", icon: .sfSymbol("square.and.arrow.down"), action: .hotkey(keyCode: 1, modifiers: ModifierMask.command)),
+                WheelItem(title: "取色 #HEX", icon: .sfSymbol("eyedropper"), action: .systemAction(.colorSamplerHex)),
+                WheelItem(title: "左半屏", icon: .sfSymbol("rectangle.lefthalf.filled"), action: .windowAction(.leftHalf))
+            ]
+        )
+        vm.configuration.profiles.append(profile)
+        vm.editingSubmenuPath = []
+        vm.selectedProfileID = profile.id
+        vm.selectedItemID = profile.items.first?.id
+        saveNow()
+    }
+
+    private func pickAppToBindProfile(profileIndex: Int) {
+        guard let picked = runAppOpenPanel(allowsMultiple: false).first else { return }
+        if !vm.configuration.profiles[profileIndex].targetBundleIDs.contains(picked.bundleID) {
+            vm.configuration.profiles[profileIndex].targetBundleIDs.insert(picked.bundleID, at: 0)
+        }
+        if vm.configuration.profiles[profileIndex].name == "新应用轮盘" {
+            vm.configuration.profiles[profileIndex].name = "\(picked.name) 专属"
+        }
+        saveNow()
+    }
+
+    private func batchAddApps(profileIndex: Int) {
+        let pickedApps = runAppOpenPanel(allowsMultiple: true)
+        guard !pickedApps.isEmpty else { return }
+
+        let newItems: [WheelItem] = pickedApps.map { app in
+            WheelItem(
+                title: app.name,
+                icon: .appBundle(app.bundleID),
+                action: .launchOrToggleApp(bundleID: app.bundleID, appPath: app.path)
+            )
+        }
+
+        vm.recordUndoSnapshot()
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            let room = max(0, 12 - list.count)
+            list.append(contentsOf: newItems.prefix(room))
+            vm.selectedItemID = list.last?.id
+        }
+        saveNow()
+    }
+
+    private func convertSelectedToSubmenu(profileIndex: Int, itemIndex: Int) {
+        vm.recordUndoSnapshot()
+        var convertedItem: WheelItem?
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            guard itemIndex < list.count else { return }
+            var current = list[itemIndex]
+            guard !current.isStaticSubmenu else {
+                convertedItem = current
+                return
+            }
+            // Preserve the slice's original action as its first child so nothing is lost!
+            let preservedChild = WheelItem(
+                title: current.title,
+                icon: current.icon,
+                tintHex: current.tintHex,
+                action: current.action
+            )
+            let placeholderSecond = WheelItem(
+                title: "新子项",
+                icon: .sfSymbol("plus.circle"),
+                action: .hotkey(keyCode: 8, modifiers: ModifierMask.command)
+            )
+            current.action = .submenu(items: [preservedChild, placeholderSecond])
+            list[itemIndex] = current
+            convertedItem = current
+        }
+        if let convertedItem {
+            enterSubmenu(parentItem: convertedItem)
+            saveNow()
+        }
+    }
+
+    private func reorderSlice(profileIndex: Int, from: Int, to: Int) {
+        guard from != to else { return }
+        vm.recordUndoSnapshot()
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            guard from >= 0, from < list.count, to >= 0, to < list.count, from != to else { return }
+            let moved = list.remove(at: from)
+            list.insert(moved, at: to)
+            vm.selectedItemID = moved.id
+        }
+        saveNow()
+    }
+
+    private func pickAppForAction(itemBinding: Binding<WheelItem>) {
+        guard let picked = runAppOpenPanel(allowsMultiple: false).first else { return }
+        itemBinding.wrappedValue.action = .launchOrToggleApp(bundleID: picked.bundleID, appPath: picked.path)
+        itemBinding.wrappedValue.icon = .appBundle(picked.bundleID)
+        // Always auto-fill the picked App's display name so the user never has to retype it manually.
+        itemBinding.wrappedValue.title = picked.name
+    }
+
+    private func pickAppIcon(for itemBinding: Binding<WheelItem>) {
+        guard let picked = runAppOpenPanel(allowsMultiple: false).first else { return }
+        itemBinding.wrappedValue.icon = .appBundle(picked.bundleID)
+    }
+
+    private func pickFileOrFolder(binding: Binding<ActionPayload>, withApp: String?) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            binding.wrappedValue = .openPath(path: url.path, withAppBundleID: withApp)
+        }
+    }
+
+    private func runAppOpenPanel(allowsMultiple: Bool) -> [(name: String, bundleID: String, path: String)] {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = allowsMultiple
+        panel.prompt = allowsMultiple ? "添加到轮盘" : "选择应用"
+        guard panel.runModal() == .OK else { return [] }
+
+        return panel.urls.compactMap { url in
+            guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return nil }
+            let displayName = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+                ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
+                ?? url.deletingPathExtension().lastPathComponent
+            return (displayName, bundleID, url.path)
+        }
+    }
+
+    // MARK: - Slice CRUD
+
+    private var currentProfileIndex: Int? {
+        if let id = vm.selectedProfileID,
+           let idx = vm.configuration.profiles.firstIndex(where: { $0.id == id })
+        {
+            return idx
+        }
+        return vm.configuration.profiles.isEmpty ? nil : 0
+    }
+
+    private func deleteCurrentProfile(at index: Int) {
+        vm.recordUndoSnapshot()
+        vm.configuration.profiles.remove(at: index)
+        vm.editingSubmenuPath = []
+        vm.selectedProfileID = vm.configuration.profiles.first?.id
+        vm.selectedItemID = vm.configuration.profiles.first?.items.first?.id
+        saveNow()
+    }
+
+    private func addSlice(profileIndex: Int) {
+        vm.recordUndoSnapshot()
+        let item = WheelItem(
+            title: "新动作",
+            icon: .sfSymbol("star.fill"),
+            action: .hotkey(keyCode: 8, modifiers: ModifierMask.command)
+        )
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            list.append(item)
+        }
+        vm.selectedItemID = item.id
+    }
+
+    private func moveSlice(profileIndex: Int, from index: Int, delta: Int) {
+        let target = index + delta
+        vm.recordUndoSnapshot()
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            guard target >= 0, target < list.count else { return }
+            list.swapAt(index, target)
+        }
+    }
+
+    private func removeSlice(profileIndex: Int, at index: Int) {
+        vm.recordUndoSnapshot()
+        var becameEmpty = false
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            guard index < list.count else { return }
+            list.remove(at: index)
+            if list.isEmpty {
+                becameEmpty = true
+                vm.selectedItemID = nil
+            } else {
+                let nextIdx = min(index, list.count - 1)
+                vm.selectedItemID = list[nextIdx].id
+            }
+        }
+        // When the last child of a Level 2/3 group is deleted, automatically remove the empty group and step up!
+        if becameEmpty && !vm.editingSubmenuPath.isEmpty {
+            removeEmptyOrCurrentSubmenuFromParent(profileIndex: profileIndex, recordUndo: false)
+            vm.statusMessage = "已删除子项并移除空分组（按 ⌘Z 可撤销）"
+        } else {
+            saveNow()
+            vm.statusMessage = "已删除扇区（按 ⌘Z 可撤销）"
+        }
+    }
+
+    /// Deletes the entire Level 2 or Level 3 group currently being edited and navigates back up one level.
+    private func deleteCurrentSubmenuGroup(profileIndex: Int) {
+        removeEmptyOrCurrentSubmenuFromParent(profileIndex: profileIndex, recordUndo: true)
+        vm.statusMessage = "已删除整个分组（按 ⌘Z 可撤销）"
+    }
+
+    private func removeEmptyOrCurrentSubmenuFromParent(profileIndex: Int, recordUndo: Bool) {
+        guard let groupID = vm.editingSubmenuPath.last else { return }
+        if recordUndo {
+            vm.recordUndoSnapshot()
+        }
+        let parentPath = Array(vm.editingSubmenuPath.dropLast())
+        var parentBecameEmpty = false
+
+        mutateItemsAtPath(profileIndex: profileIndex, path: parentPath) { parentList in
+            guard let groupIdx = parentList.firstIndex(where: { $0.id == groupID }) else { return }
+            if parentPath.isEmpty && parentList.count <= 2 {
+                // Level 1 requires at least 2 slices: safely convert this group back into a normal slice instead of leaving < 2 slices.
+                var converted = parentList[groupIdx]
+                converted.action = .hotkey(keyCode: 8, modifiers: ModifierMask.command)
+                parentList[groupIdx] = converted
+                vm.selectedItemID = converted.id
+            } else {
+                parentList.remove(at: groupIdx)
+                if parentList.isEmpty {
+                    parentBecameEmpty = true
+                    vm.selectedItemID = nil
+                } else {
+                    vm.selectedItemID = parentList[min(groupIdx, parentList.count - 1)].id
+                }
+            }
+        }
+
+        vm.editingSubmenuPath = parentPath
+
+        // If removing a Level 3 group made its parent Level 2 group empty, cascade cleanly up to Level 1.
+        if parentBecameEmpty && !vm.editingSubmenuPath.isEmpty {
+            removeEmptyOrCurrentSubmenuFromParent(profileIndex: profileIndex, recordUndo: false)
+            return
+        }
+        saveNow()
+    }
+
+    private func scheduleAutoSave() {
+        vm.autoSaveTask?.cancel()
+        vm.autoSaveTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(220))
+            guard !Task.isCancelled else { return }
+            saveNow()
+        }
+    }
+
+    private func saveNow() {
+        vm.autoSaveTask?.cancel()
+        onSave(vm.configuration)
+        vm.statusMessage = "已自动生效 (\(Date.now.formatted(date: .omitted, time: .standard)))"
+    }
+
+    private func symbolName(for source: IconSource) -> String {
+        switch source {
+        case .sfSymbol(let name): return name
+        case .emoji: return "face.smiling"
+        case .svgCode: return "chevron.left.forwardslash.chevron.right"
+        case .appBundle: return "app.fill"
+        case .customImage: return "photo"
+        }
+    }
+
+    private func shortActionBadge(for action: ActionPayload) -> String? {
+        switch action {
+        case .hotkey(let code, let mods):
+            return KeyCodeMapper.shortcutDisplay(keyCode: code, modifiers: mods)
+        case .submenu(let children):
+            return "\(children.count) 项 ▸"
+        case .recentFilesGroup(_, let limit):
+            return "动态 \(limit) ▸"
+        case .clipboardHistoryGroup(let limit):
+            return "历史 \(limit) ▸"
+        case .macro(let steps):
+            return "\(steps.count) 步连招"
+        case .appMenuCommand:
+            return "菜单直达"
+        case .windowAction(let kind):
+            switch kind {
+            case .leftHalf: return "左半屏"
+            case .rightHalf: return "右半屏"
+            case .maximize: return "铺满"
+            case .center80: return "居中"
+            case .nextDisplay: return "切屏"
+            }
+        case .systemAction(let kind):
+            switch kind {
+            case .colorSamplerHex: return "#HEX"
+            case .screenshotToClipboard: return "截图"
+            case .screenshotToDesktop: return "存图"
+            case .toggleAppearance: return "深浅色"
+            case .toggleMute: return "静音"
+            }
+        case .officeAction(let kind):
+            switch kind {
+            case .convertImages(let fmt, _): return "转\(fmt.rawValue.uppercased())"
+            case .batchUnzip: return "解压"
+            case .compressToZip: return "ZIP"
+            case .wordToPDF: return "导PDF"
+            case .formatDocx: return "自动排版"
+            case .mergePDFsAndImages: return "合订PDF"
+            case .compressPDF: return "缩PDF"
+            case .screenshotOCR: return "OCR"
+            case .batchPrefixDate: return "加日期"
+            case .archiveToDatedFolder: return "归档"
+            case .copySelectedPaths: return "路径"
+            }
+        case .shiyingAction(let kind):
+            return kind.shortBadge
+        default:
+            return nil
+        }
+    }
+
+    private func actionKindTag(_ action: ActionPayload) -> String {
+        switch action {
+        case .hotkey: return "hotkey"
+        case .launchOrToggleApp: return "app"
+        case .openPath: return "path"
+        case .openURL: return "url"
+        case .pasteSnippet: return "snippet"
+        case .transformClipboard: return "transform"
+        case .windowAction: return "window"
+        case .systemAction: return "system"
+        case .officeAction: return "office"
+        case .shiyingAction: return "shiying"
+        case .appMenuCommand: return "menu"
+        case .macro: return "macro"
+        case .runAppleShortcut: return "shortcut"
+        case .runShellCommand: return "shell"
+        case .recentFilesGroup: return "recentFiles"
+        case .clipboardHistoryGroup: return "clipboardHistory"
+        case .submenu: return "submenu"
+        }
+    }
+
+    private func exportJSON() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "prismwheel-profiles.json"
+        if panel.runModal() == .OK, let url = panel.url {
+            let store = ProfileStore(fileURL: url)
+            do {
+                try store.save(vm.configuration)
+                vm.statusMessage = "已导出配置 JSON"
+            } catch {
+                vm.statusMessage = "导出失败：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func importJSON() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                let data = try Data(contentsOf: url)
+                let decoded = try ProfileStore().decodeConfiguration(from: data)
+                vm.configuration = decoded
+                vm.editingSubmenuPath = []
+                vm.selectedProfileID = decoded.profiles.first?.id
+                vm.selectedItemID = decoded.profiles.first?.items.first?.id
+                saveNow()
+                vm.statusMessage = "已导入配置 JSON"
+            } catch {
+                vm.statusMessage = "导入失败：\(error.localizedDescription)"
+            }
+        }
+    }
+}
