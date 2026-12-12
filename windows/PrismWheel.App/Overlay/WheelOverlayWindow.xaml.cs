@@ -45,17 +45,9 @@ public partial class WheelOverlayWindow : Window
         _config = config;
         _currentHit = null;
 
-        var source = PresentationSource.FromVisual(this);
-        if (source?.CompositionTarget is not null)
-        {
-            _dpiScaleX = source.CompositionTarget.TransformToDevice.M11;
-            _dpiScaleY = source.CompositionTarget.TransformToDevice.M22;
-        }
-        else
-        {
-            _dpiScaleX = 1.0;
-            _dpiScaleY = 1.0;
-        }
+        var dpi = VisualTreeHelper.GetDpi(this);
+        _dpiScaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        _dpiScaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
 
         var workPx = Win32.GetWorkAreaForPoint(screenPx);
         var workDip = new Rect2D(

@@ -10,7 +10,7 @@
     <AssemblyName>PrismWheel</AssemblyName>
     <RootNamespace>PrismWheel.App</RootNamespace>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>PrismWheel</Product>
     <Description>Native Liquid Glass Radial Efficiency Wheel for Windows</Description>
   </PropertyGroup>

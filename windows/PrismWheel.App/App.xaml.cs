@@ -29,6 +29,16 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        DispatcherUnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            System.Windows.MessageBox.Show(
+                $"{L10n.T("PrismWheel 遇到未处理异常：", "PrismWheel encountered an unexpected error:")}\n{args.Exception.Message}",
+                "PrismWheel",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        };
+
         _singleInstanceMutex = new Mutex(true, "PrismWheel_Windows_SingleInstance_v1", out bool createdNew);
         if (!createdNew)
         {
@@ -49,6 +59,9 @@ public partial class App : System.Windows.Application
 
         SetupTrayIcon();
         L10n.LanguageChanged += () => Dispatcher.BeginInvoke(RebuildTrayMenu);
+
+        // Open editor on launch so users immediately see PrismWheel is running and ready
+        OpenEditor();
     }
 
     private void SetupTrayIcon()
@@ -56,10 +69,18 @@ public partial class App : System.Windows.Application
         Icon appIcon = SystemIcons.Application;
         try
         {
-            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
-            if (File.Exists(iconPath))
+            var res = GetResourceStream(new Uri("pack://application:,,,/Assets/AppIcon.ico"));
+            if (res?.Stream is not null)
             {
-                appIcon = new Icon(iconPath);
+                appIcon = new Icon(res.Stream);
+            }
+            else
+            {
+                var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+                if (File.Exists(iconPath))
+                {
+                    appIcon = new Icon(iconPath);
+                }
             }
         }
         catch
@@ -75,6 +96,13 @@ public partial class App : System.Windows.Application
         };
         _trayIcon.DoubleClick += (_, _) => OpenEditor();
         RebuildTrayMenu();
+        _trayIcon.ShowBalloonTip(
+            3000,
+            "PrismWheel",
+            L10n.T(
+                $"已就绪！{_config.Trigger.SummaryText()} 呼出轮盘。",
+                $"Ready! {_config.Trigger.SummaryText()} to open wheel."),
+            Forms.ToolTipIcon.Info);
     }
 
     private void RebuildTrayMenu()
@@ -138,6 +166,7 @@ public partial class App : System.Windows.Application
             _config.Profiles);
         if (profile is null) return;
 
+        _hookService.IsPreviewMode = false;
         _hookService.IsWheelVisible = true;
         _overlayWindow.ShowAtScreenPoint(screenPx, profile, _config);
     }
@@ -150,9 +179,11 @@ public partial class App : System.Windows.Application
     private void OnWheelCommitted(Win32.POINT screenPx)
     {
         if (_overlayWindow is null || _hookService is null) return;
+        bool wasPreview = _hookService.IsPreviewMode;
+        _hookService.IsPreviewMode = false;
         _hookService.IsWheelVisible = false;
         var leaf = _overlayWindow.CommitAndHide(screenPx);
-        if (leaf is not null)
+        if (leaf is not null && !wasPreview)
         {
             _ = _executor.ExecuteAsync(leaf, _capturedTargetWindow);
         }
@@ -161,6 +192,7 @@ public partial class App : System.Windows.Application
     private void OnWheelCancelled()
     {
         if (_overlayWindow is null || _hookService is null) return;
+        _hookService.IsPreviewMode = false;
         _hookService.IsWheelVisible = false;
         _overlayWindow.CancelAndHide();
     }
@@ -173,6 +205,7 @@ public partial class App : System.Windows.Application
 
         Win32.GetCursorPos(out var pt);
         _capturedTargetWindow = Win32.GetForegroundWindow();
+        _hookService.IsPreviewMode = true;
         _hookService.IsWheelVisible = true;
         _overlayWindow.ShowAtScreenPoint(pt, targetProfile, _config);
     }

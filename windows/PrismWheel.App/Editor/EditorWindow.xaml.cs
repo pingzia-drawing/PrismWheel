@@ -14,18 +14,19 @@ public partial class EditorWindow : Window
     private WheelConfiguration _config;
     private readonly Action<WheelConfiguration> _onConfigSaved;
     private readonly Action<WheelProfile?> _onPreviewWheel;
-    private bool _isLoading;
+    private bool _isLoading = true;
 
     public EditorWindow(
         WheelConfiguration config,
         Action<WheelConfiguration> onConfigSaved,
         Action<WheelProfile?> onPreviewWheel)
     {
-        InitializeComponent();
         _config = config;
         _onConfigSaved = onConfigSaved;
         _onPreviewWheel = onPreviewWheel;
+        _isLoading = true;
 
+        InitializeComponent();
         LoadAllUi();
     }
 
@@ -275,7 +276,7 @@ public partial class EditorWindow : Window
 
     private void ProfileMeta_Changed(object sender, TextChangedEventArgs e)
     {
-        if (_isLoading || SelectedProfile is not { } profile) return;
+        if (!IsInitialized || _isLoading || SelectedProfile is not { } profile) return;
         profile.Name = ProfileNameBox.Text.Trim();
         if (!profile.IsGlobalDefault)
         {
@@ -293,7 +294,7 @@ public partial class EditorWindow : Window
 
     private void ApplySliceFields()
     {
-        if (_isLoading || SelectedSlice is not { } slice) return;
+        if (!IsInitialized || _isLoading || SelectedSlice is not { } slice) return;
         slice.Title = SliceTitleBox.Text;
         slice.IconGlyph = SliceIconBox.Text;
         slice.AccentHex = SliceColorBox.Text;
@@ -305,7 +306,7 @@ public partial class EditorWindow : Window
 
     private void ActionKindCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoading || SelectedSlice is not { } slice || ActionKindCombo.SelectedValue is not ActionKind kind) return;
+        if (!IsInitialized || _isLoading || SelectedSlice is not { } slice || ActionKindCombo.SelectedValue is not ActionKind kind) return;
         slice.ActionKind = kind;
         if (kind == ActionKind.Submenu && slice.Children.Count == 0)
         {
@@ -323,7 +324,7 @@ public partial class EditorWindow : Window
 
     private void SliceCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoading || SelectedSlice is not { } slice) return;
+        if (!IsInitialized || _isLoading || SelectedSlice is not { } slice) return;
         if (WindowTileCombo.SelectedValue is WindowTileKind tile) slice.WindowTile = tile;
         if (TextRuleCombo.SelectedValue is TextTransformRule rule) slice.TextRule = rule;
         SaveChanges();
@@ -383,7 +384,7 @@ public partial class EditorWindow : Window
 
     private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoading || LanguageCombo.SelectedValue is not AppLanguage lang) return;
+        if (!IsInitialized || _isLoading || LanguageCombo.SelectedValue is not AppLanguage lang) return;
         _config.Language = lang;
         L10n.Current = lang;
         _onConfigSaved(_config);
@@ -398,7 +399,13 @@ public partial class EditorWindow : Window
 
     private void ApplySettings()
     {
-        if (_isLoading) return;
+        if (!IsInitialized || _isLoading || _config is null) return;
+        if (EnableKeyboardCheck is null || HoldModifierCombo is null || HoldDurationSlider is null ||
+            HoldDurationValueText is null || EnableMouseCheck is null || MouseButtonCombo is null ||
+            TriggerModeCombo is null || DarkGlassCheck is null || ShowLabelsCheck is null)
+        {
+            return;
+        }
         _config.Trigger.EnableKeyboardTrigger = EnableKeyboardCheck.IsChecked == true;
         if (HoldModifierCombo.SelectedValue is TriggerModifierKey mod) _config.Trigger.HoldModifier = mod;
         _config.Trigger.HoldDurationMs = (int)HoldDurationSlider.Value;
@@ -413,7 +420,7 @@ public partial class EditorWindow : Window
 
     private void StartupCheck_Changed(object sender, RoutedEventArgs e)
     {
-        if (_isLoading) return;
+        if (!IsInitialized || _isLoading) return;
         StartupManager.SetEnabled(StartupCheck.IsChecked == true);
     }
 

@@ -71,8 +71,8 @@
 
 | 平台 | 安装包 | 系统要求 |
 | :--- | :--- | :--- |
-| **macOS** | `PrismWheel-v1.1.0-macOS-Universal.dmg`（或 `.zip`） | macOS 14.0+（Apple Silicon M1–M4 与 Intel 通用，macOS 26+ 原生液态玻璃） |
-| **Windows** | `PrismWheel-v1.1.0-Windows-x64-Portable.zip` | Windows 10 / 11（64 位绿色免安装版，无需额外安装 .NET 运行库） |
+| **macOS** | `PrismWheel-v1.1.1-macOS-Universal.dmg`（或 `.zip`） | macOS 14.0+（Apple Silicon M1–M4 与 Intel 通用，macOS 26+ 原生液态玻璃） |
+| **Windows** | `PrismWheel-v1.1.1-Windows-x64-Portable.zip` | Windows 10 / 11（64 位绿色免安装版，无需额外安装 .NET 运行库） |
 
 ### 首次打开放行说明
 

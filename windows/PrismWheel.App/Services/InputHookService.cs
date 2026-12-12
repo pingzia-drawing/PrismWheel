@@ -23,6 +23,10 @@ internal sealed class InputHookService : IDisposable
     public TriggerConfig Config { get; set; }
     public bool IsPaused { get; set; }
     public bool IsWheelVisible { get; set; }
+    /// <summary>
+    /// True when opened via Tray/Editor "Preview Wheel" so left-click commits and right-click/Esc cancels cleanly.
+    /// </summary>
+    public bool IsPreviewMode { get; set; }
 
     public event Action<Win32.POINT>? WheelRequested;
     public event Action<Win32.POINT>? PointerMoved;
@@ -129,17 +133,20 @@ internal sealed class InputHookService : IDisposable
                     else if (isUp && _modifierHeld)
                     {
                         _modifierHeld = false;
+                        bool shouldCommit = IsWheelVisible && !_activeFromMouse && !IsPreviewMode && Config.Mode == TriggerMode.HoldAndRelease;
                         _dispatcher.BeginInvoke(() =>
                         {
                             _holdTimer.Stop();
-                            if (IsWheelVisible && !_activeFromMouse && Config.Mode == TriggerMode.HoldAndRelease)
+                            if (shouldCommit && Win32.GetCursorPos(out var pt))
                             {
-                                if (Win32.GetCursorPos(out var pt))
-                                {
-                                    WheelCommitted?.Invoke(pt);
-                                }
+                                WheelCommitted?.Invoke(pt);
                             }
                         });
+                        // Swallow Alt key-up when committing a wheel so the foreground app's menu bar isn't accidentally activated
+                        if (shouldCommit && Config.HoldModifier == TriggerModifierKey.Alt)
+                        {
+                            return (IntPtr)1;
+                        }
                     }
                 }
                 else if (isDown && _modifierHeld)
@@ -171,8 +178,8 @@ internal sealed class InputHookService : IDisposable
                 return Win32.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
             }
 
-            // Tap-and-Click mode: left click executes, right click cancels
-            if (IsWheelVisible && Config.Mode == TriggerMode.TapAndClick)
+            // Tap-and-Click mode OR Preview mode: left click executes, right click cancels
+            if (IsWheelVisible && (Config.Mode == TriggerMode.TapAndClick || IsPreviewMode))
             {
                 if (msg == Win32.WM_LBUTTONDOWN)
                 {
