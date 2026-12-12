@@ -46,6 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.overlayController = overlay
         self.inputHookService = hook
 
+        actionExecutor.onOpenNetworkManager = { [weak self] in
+            self?.openEditor(initialTab: .network)
+        }
+        actionExecutor.onNetworkRuleUpdated = { [weak self] rule in
+            self?.upsertNetworkRule(rule)
+        }
+
         setupStatusItem()
 
         // Always attempt starting the input engine (with automatic NSEvent fallback),
@@ -174,9 +181,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         previewItem.target = self
         menu.addItem(previewItem)
 
-        let editorItem = NSMenuItem(title: L10n.t("轮盘编排器与设置...", "Wheel Editor & Settings..."), action: #selector(openEditor), keyEquivalent: ",")
+        let editorItem = NSMenuItem(title: L10n.t("轮盘编排器与设置...", "Wheel Editor & Settings..."), action: #selector(openEditorFromMenu), keyEquivalent: ",")
         editorItem.target = self
         menu.addItem(editorItem)
+
+        let networkItem = NSMenuItem(title: L10n.t("应用网络管控（禁止联网）...", "App Network Blocker..."), action: #selector(openNetworkBlockerFromMenu), keyEquivalent: "")
+        networkItem.target = self
+        menu.addItem(networkItem)
 
         let isPaused = inputHookService?.isPaused ?? false
         let pauseTitle = isPaused
@@ -229,14 +240,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlayController?.showCenterPreview()
     }
 
-    @objc private func openEditor() {
+    @objc private func openEditorFromMenu() {
+        openEditor(initialTab: .wheels)
+    }
+
+    @objc private func openNetworkBlockerFromMenu() {
+        openEditor(initialTab: .network)
+    }
+
+    private func openEditor(initialTab: EditorViewModel.EditorTab = .wheels) {
         if let existing = editorWindow {
+            editorViewModel?.selectedTab = initialTab
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
         let vm = EditorViewModel(configuration: configuration)
+        vm.selectedTab = initialTab
         self.editorViewModel = vm
         let view = EditorWindowView(
             vm: vm,
@@ -318,6 +339,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func quitApp() {
         NSApp.terminate(nil)
+    }
+
+    private func upsertNetworkRule(_ rule: NetworkBlockRule) {
+        var updated = configuration
+        if let idx = updated.networkBlockRules.firstIndex(where: { $0.bundleID.caseInsensitiveCompare(rule.bundleID) == .orderedSame }) {
+            updated.networkBlockRules[idx].isOfflineActive = rule.isOfflineActive
+            updated.networkBlockRules[idx].appPath = rule.appPath
+            updated.networkBlockRules[idx].appName = rule.appName
+        } else {
+            updated.networkBlockRules.insert(rule, at: 0)
+        }
+        editorViewModel?.configuration.networkBlockRules = updated.networkBlockRules
+        applyAndSave(updated)
     }
 
     private func applyAndSave(_ newConfig: WheelConfiguration) {

@@ -116,6 +116,12 @@ public partial class EditorWindow : Window
             TextRuleCombo.SelectedValuePath = "Value";
             TextRuleCombo.DisplayMemberPath = "Label";
 
+            NetworkActionCombo.ItemsSource = Enum.GetValues<NetworkActionKind>()
+                .Select(n => new ComboOption<NetworkActionKind>(n, WheelItem.NetworkActionDisplayName(n)))
+                .ToList();
+            NetworkActionCombo.SelectedValuePath = "Value";
+            NetworkActionCombo.DisplayMemberPath = "Label";
+
             HoldModifierCombo.ItemsSource = new List<ComboOption<TriggerModifierKey>>
             {
                 new(TriggerModifierKey.Alt, "Alt"),
@@ -164,6 +170,7 @@ public partial class EditorWindow : Window
             RefreshCenterHeaderAndCanvas();
             LoadSelectedSliceInspector();
             RebuildIconGrid();
+            RenderNetworkRulesList();
             UpdateUndoRedoButtons();
         }
         finally
@@ -177,6 +184,7 @@ public partial class EditorWindow : Window
         Title = L10n.T("PrismWheel · 轮盘编排器与设置", "PrismWheel · Wheel Editor & Settings");
         NavWheelsRadio.Content = L10n.T("轮盘编排", "Wheels");
         NavTriggerRadio.Content = L10n.T("触发与玻璃外观", "Trigger & Glass");
+        NavNetworkRadio.Content = L10n.T("网络管控", "Network");
         NavDiagRadio.Content = L10n.T("诊断与备份", "Diagnostics");
         PreviewWheelBtn.Content = L10n.T("实时预览轮盘", "Preview Wheel");
 
@@ -198,6 +206,18 @@ public partial class EditorWindow : Window
         RestoreClipboardCheck.Content = L10n.T("粘贴后自动恢复原剪贴板", "Restore original clipboard after pasting");
         WindowTileLabel.Text = L10n.T("分屏布局", "Window Layout");
         TextRuleLabel.Text = L10n.T("文本清洗规则", "Text Cleanup Rule");
+        NetworkActionLabel.Text = L10n.T("防火墙断网动作", "Firewall Action");
+        NetworkActionHint.Text = L10n.T(
+            "通过 Windows Defender 防火墙原生拦截当前前台应用的出站与入站连接（弹窗确认一次 UAC 管理员权限即可生效）。",
+            "Uses native Windows Defender Firewall to block outbound + inbound traffic for the foreground app (one UAC confirmation).");
+        NetworkPageHeader.Text = L10n.T("Windows 应用断网管控（Windows Defender 防火墙 · 出站 + 入站全拦截）", "App Network Blocker (Windows Defender Firewall · Outbound + Inbound)");
+        NetworkPageDesc.Text = L10n.T(
+            "选择任意 .exe 应用程序，即可通过系统自带的 Windows Defender 防火墙一键写入出站与入站阻断规则（即时生效、重启后持续有效、随时一键恢复联网；已自动保护系统核心进程防误封）。",
+            "Pick any .exe application to add or remove native Windows Defender Firewall outbound + inbound block rules (persists across reboots; critical OS processes are protected).");
+        AddNetworkExeBtn.Content = L10n.T("+ 浏览 .exe 添加管控...", "+ Browse .exe...");
+        AddRunningNetworkAppBtn.Content = L10n.T("捕获正在运行的应用 ▾", "Capture Running App ▾");
+        UnblockAllAppsBtn.Content = L10n.T("全部恢复联网", "Unblock All Apps");
+        NetworkListHeader.Text = L10n.T("已管控的应用列表", "Managed Apps");
         EnterSubmenuInspectorBtn.Content = L10n.T("进入编辑子轮盘 ▸", "Edit Submenu Arc ▸");
         DeleteSubmenuInspectorBtn.Content = L10n.T("删除此分组及全部子项", "Delete Group & Children");
 
@@ -667,6 +687,7 @@ public partial class EditorWindow : Window
         ActionKind.OpenPath => "Path",
         ActionKind.PasteSnippet => L10n.T("文本片段", "Snippet"),
         ActionKind.TransformClipboard => L10n.T("文本清洗", "Clean"),
+        ActionKind.NetworkControl => L10n.T("断网管控", "Firewall"),
         _ => ""
     };
 
@@ -698,6 +719,7 @@ public partial class EditorWindow : Window
             PayloadBox.Text = slice.Payload;
             WindowTileCombo.SelectedValue = slice.WindowTile;
             TextRuleCombo.SelectedValue = slice.TextRule;
+            NetworkActionCombo.SelectedValue = slice.NetworkAction;
             RestoreClipboardCheck.IsChecked = slice.RestoreClipboard;
             HotkeyRecorderBtn.Content = string.IsNullOrWhiteSpace(slice.Payload)
                 ? L10n.T("点击录制快捷键...", "Click to Record Shortcut...")
@@ -721,6 +743,7 @@ public partial class EditorWindow : Window
         RestoreClipboardCheck.Visibility = Visibility.Collapsed;
         WindowTileSection.Visibility = Visibility.Collapsed;
         TextRuleSection.Visibility = Visibility.Collapsed;
+        NetworkActionSection.Visibility = Visibility.Collapsed;
         SubmenuSection.Visibility = Visibility.Collapsed;
 
         switch (slice.ActionKind)
@@ -766,6 +789,10 @@ public partial class EditorWindow : Window
 
             case ActionKind.TransformClipboard:
                 TextRuleSection.Visibility = Visibility.Visible;
+                break;
+
+            case ActionKind.NetworkControl:
+                NetworkActionSection.Visibility = Visibility.Visible;
                 break;
 
             case ActionKind.Submenu:
@@ -963,10 +990,25 @@ public partial class EditorWindow : Window
 
     private void NavTab_Changed(object sender, RoutedEventArgs e)
     {
-        if (!IsInitialized || PageWheels is null || PageTrigger is null || PageDiag is null) return;
+        if (!IsInitialized || PageWheels is null || PageTrigger is null || PageNetwork is null || PageDiag is null) return;
         PageWheels.Visibility = NavWheelsRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageTrigger.Visibility = NavTriggerRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PageNetwork.Visibility = NavNetworkRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageDiag.Visibility = NavDiagRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void SelectNetworkTab()
+    {
+        if (NavNetworkRadio is not null)
+        {
+            NavNetworkRadio.IsChecked = true;
+            RenderNetworkRulesList();
+        }
+    }
+
+    public void RefreshNetworkRulesFromOutside()
+    {
+        RenderNetworkRulesList();
     }
 
     private void ProfileMeta_Changed(object sender, TextChangedEventArgs e)
@@ -1062,6 +1104,7 @@ public partial class EditorWindow : Window
         if (!IsInitialized || _isLoading || CurrentSlice is not { } slice) return;
         if (WindowTileCombo.SelectedValue is WindowTileKind tile) slice.WindowTile = tile;
         if (TextRuleCombo.SelectedValue is TextTransformRule rule) slice.TextRule = rule;
+        if (NetworkActionCombo.SelectedValue is NetworkActionKind net) slice.NetworkAction = net;
         RefreshCenterHeaderAndCanvas();
         SaveChanges();
     }
@@ -1343,6 +1386,210 @@ public partial class EditorWindow : Window
         RefreshCenterHeaderAndCanvas();
         LoadSelectedSliceInspector();
         SaveChanges(recordUndo: false);
+    }
+
+    // MARK: - App Network Blocker Tab (Windows Defender Firewall)
+
+    private void RenderNetworkRulesList()
+    {
+        if (NetworkRulesHost is null) return;
+        NetworkRulesHost.Children.Clear();
+
+        if (_config.NetworkBlockRules.Count == 0)
+        {
+            NetworkRulesHost.Children.Add(new TextBlock
+            {
+                Text = L10n.T(
+                    "暂无管控应用。点击上方「浏览 .exe 添加管控」或「捕获正在运行的应用」，也可在轮盘扇区中选择「应用断网管控」一键断网当前软件。",
+                    "No managed apps yet. Click \"Browse .exe\" or \"Capture Running App\" above, or add an \"App Network Blocker\" wheel slice."),
+                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(155, 163, 180)),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(4)
+            });
+            return;
+        }
+
+        foreach (var rule in _config.NetworkBlockRules.ToList())
+        {
+            var rowBorder = new Border
+            {
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(27, 29, 34)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(51, 56, 69)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 3, 0, 3)
+            };
+
+            var dock = new DockPanel();
+
+            var actions = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                VerticalAlignment = System.Windows.VerticalAlignment.Center
+            };
+            DockPanel.SetDock(actions, Dock.Right);
+
+            var toggleBtn = new System.Windows.Controls.Button
+            {
+                Content = rule.IsBlocked ? L10n.T("恢复联网", "Allow Network") : L10n.T("禁止联网", "Block Network"),
+                Style = (Style)FindResource(rule.IsBlocked ? "PrimaryPillButton" : "DangerButton"),
+                Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            var capturedRule = rule;
+            toggleBtn.Click += async (_, _) =>
+            {
+                bool targetBlock = !capturedRule.IsBlocked;
+                var (ok, msg) = await WindowsFirewallService.SetAppBlockedAsync(capturedRule.AppName, capturedRule.ExecutablePath, targetBlock);
+                if (ok)
+                {
+                    capturedRule.IsBlocked = targetBlock;
+                    SaveChanges(recordUndo: false);
+                    RenderNetworkRulesList();
+                }
+                StatusText.Text = msg;
+            };
+            actions.Children.Add(toggleBtn);
+
+            var removeBtn = new System.Windows.Controls.Button
+            {
+                Content = "🗑",
+                Style = (Style)FindResource("DarkButton"),
+                Width = 30,
+                Padding = new Thickness(0, 4, 0, 4)
+            };
+            removeBtn.Click += async (_, _) =>
+            {
+                if (capturedRule.IsBlocked)
+                {
+                    await WindowsFirewallService.SetAppBlockedAsync(capturedRule.AppName, capturedRule.ExecutablePath, block: false);
+                }
+                _config.NetworkBlockRules.Remove(capturedRule);
+                SaveChanges(recordUndo: false);
+                RenderNetworkRulesList();
+            };
+            actions.Children.Add(removeBtn);
+            dock.Children.Add(actions);
+
+            var info = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center };
+            var topLine = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+            topLine.Children.Add(new TextBlock
+            {
+                Text = capturedRule.AppName,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = System.Windows.Media.Brushes.White
+            });
+            topLine.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(7, 1, 7, 1),
+                Margin = new Thickness(8, 0, 0, 0),
+                Background = new SolidColorBrush(capturedRule.IsBlocked
+                    ? System.Windows.Media.Color.FromArgb(48, 255, 69, 58)
+                    : System.Windows.Media.Color.FromArgb(44, 48, 209, 88)),
+                Child = new TextBlock
+                {
+                    Text = capturedRule.IsBlocked ? L10n.T("已禁止联网", "Blocked") : L10n.T("允许联网", "Allowed"),
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(capturedRule.IsBlocked
+                        ? System.Windows.Media.Color.FromRgb(255, 107, 99)
+                        : System.Windows.Media.Color.FromRgb(48, 209, 88))
+                }
+            });
+            info.Children.Add(topLine);
+
+            info.Children.Add(new TextBlock
+            {
+                Text = capturedRule.ExecutablePath,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184)),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 2, 12, 0)
+            });
+
+            dock.Children.Add(info);
+            rowBorder.Child = dock;
+            NetworkRulesHost.Children.Add(rowBorder);
+        }
+    }
+
+    private async void AddNetworkExeBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Windows Applications (*.exe)|*.exe"
+        };
+        if (dlg.ShowDialog() != true) return;
+        await AddAndBlockExecutableAsync(System.IO.Path.GetFileNameWithoutExtension(dlg.FileName), dlg.FileName);
+    }
+
+    private void AddRunningNetworkAppBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        var running = Win32.ListRunningWindowApps()
+            .Where(a => !string.IsNullOrWhiteSpace(a.ExecutablePath) && !WindowsFirewallService.IsProtected(a.ExecutablePath))
+            .ToList();
+
+        if (running.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = L10n.T("暂无可管控的运行中应用", "No eligible running apps"), IsEnabled = false });
+        }
+        else
+        {
+            foreach (var app in running.Take(20))
+            {
+                var mi = new MenuItem { Header = $"{app.ProcessName}  ({Truncate(app.Title, 24)})" };
+                var pName = app.ProcessName;
+                var pPath = app.ExecutablePath;
+                mi.Click += async (_, _) => await AddAndBlockExecutableAsync(pName, pPath);
+                menu.Items.Add(mi);
+            }
+        }
+        menu.PlacementTarget = AddRunningNetworkAppBtn;
+        menu.IsOpen = true;
+    }
+
+    private async Task AddAndBlockExecutableAsync(string appName, string exePath)
+    {
+        var existing = _config.NetworkBlockRules.FirstOrDefault(r => r.ExecutablePath.Equals(exePath, StringComparison.OrdinalIgnoreCase));
+        var (ok, msg) = await WindowsFirewallService.SetAppBlockedAsync(appName, exePath, block: true);
+        if (ok)
+        {
+            if (existing is not null)
+            {
+                existing.IsBlocked = true;
+            }
+            else
+            {
+                _config.NetworkBlockRules.Insert(0, new NetworkBlockRule
+                {
+                    AppName = appName,
+                    ExecutablePath = exePath,
+                    IsBlocked = true
+                });
+            }
+            SaveChanges(recordUndo: false);
+            RenderNetworkRulesList();
+        }
+        StatusText.Text = msg;
+    }
+
+    private async void UnblockAllAppsBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var blocked = _config.NetworkBlockRules.Where(r => r.IsBlocked).ToList();
+        if (blocked.Count == 0) return;
+        var (ok, msg) = await WindowsFirewallService.UnblockAllAsync(blocked);
+        if (ok)
+        {
+            foreach (var r in _config.NetworkBlockRules) r.IsBlocked = false;
+            SaveChanges(recordUndo: false);
+            RenderNetworkRulesList();
+        }
+        StatusText.Text = msg;
     }
 
     // MARK: - Menus: Add Profile / Share / Browse / Test Run

@@ -7,6 +7,8 @@ import PrismWheelCore
 @MainActor
 final class ActionExecutor {
     private let clipboard = ClipboardTransaction()
+    var onOpenNetworkManager: (() -> Void)?
+    var onNetworkRuleUpdated: ((NetworkBlockRule) -> Void)?
 
     /// Executes a wheel action asynchronously without blocking `CGEventTap` or UI dismissal.
     func execute(
@@ -87,6 +89,9 @@ final class ActionExecutor {
         case .shiyingAction(let kind):
             await executeShiYingAction(kind, triggerModifiersToClear: triggerModifiersToClear)
 
+        case .networkAction(let kind):
+            await executeNetworkAction(kind)
+
         case .runAppleShortcut(let name, let passSelection):
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
@@ -124,6 +129,55 @@ final class ActionExecutor {
 
         case .submenu, .recentFilesGroup, .clipboardHistoryGroup:
             break
+        }
+    }
+
+    private func executeNetworkAction(_ kind: NetworkActionKind) async {
+        let blocker = AppNetworkBlockerService.shared
+        switch kind {
+        case .openNetworkManager:
+            onOpenNetworkManager?()
+            return
+
+        case .toggleFrontmostAppOffline, .relaunchFrontmostOffline, .relaunchFrontmostOnline:
+            guard let front = blocker.inspectFrontmostApp() else {
+                FeedbackHUDController.shared.show(
+                    message: L10n.t("未检测到前台应用", "No frontmost app detected"),
+                    symbol: "wifi.exclamationmark"
+                )
+                return
+            }
+
+            let currentlyOffline = blocker.isCurrentlyOffline(bundleID: front.bundleID)
+            let wantOffline: Bool
+            switch kind {
+            case .toggleFrontmostAppOffline: wantOffline = !currentlyOffline
+            case .relaunchFrontmostOffline: wantOffline = true
+            case .relaunchFrontmostOnline: wantOffline = false
+            case .openNetworkManager: return
+            }
+
+            let res: AppNetworkBlockerService.ResultMessage
+            if wantOffline {
+                res = await blocker.relaunchOffline(appPath: front.appPath, bundleID: front.bundleID, appName: front.appName)
+            } else {
+                res = await blocker.relaunchOnline(appPath: front.appPath, bundleID: front.bundleID, appName: front.appName)
+            }
+            FeedbackHUDController.shared.show(
+                message: res.message,
+                symbol: wantOffline ? "wifi.slash" : "wifi"
+            )
+            if res.success {
+                onNetworkRuleUpdated?(
+                    NetworkBlockRule(
+                        appName: front.appName,
+                        bundleID: front.bundleID,
+                        appPath: front.appPath,
+                        blockInboundFirewall: false,
+                        isOfflineActive: wantOffline
+                    )
+                )
+            }
         }
     }
 

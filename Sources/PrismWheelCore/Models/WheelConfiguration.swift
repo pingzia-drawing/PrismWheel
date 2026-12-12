@@ -1,5 +1,50 @@
 import Foundation
 
+public struct NetworkBlockRule: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var appName: String
+    public var bundleID: String
+    public var appPath: String
+    public var blockInboundFirewall: Bool
+    public var isOfflineActive: Bool
+
+    public init(
+        id: UUID = UUID(),
+        appName: String,
+        bundleID: String,
+        appPath: String,
+        blockInboundFirewall: Bool = false,
+        isOfflineActive: Bool = false
+    ) {
+        self.id = id
+        self.appName = appName
+        self.bundleID = bundleID
+        self.appPath = appPath
+        self.blockInboundFirewall = blockInboundFirewall
+        self.isOfflineActive = isOfflineActive
+    }
+}
+
+public enum NetworkActionKind: String, Codable, CaseIterable, Equatable, Sendable {
+    case toggleFrontmostAppOffline
+    case relaunchFrontmostOffline
+    case relaunchFrontmostOnline
+    case openNetworkManager
+
+    public var displayName: String {
+        switch self {
+        case .toggleFrontmostAppOffline:
+            return L10n.t("一键切换当前 App 断网 / 恢复联网", "Toggle Frontmost App Offline / Online")
+        case .relaunchFrontmostOffline:
+            return L10n.t("以离线断网模式重启当前 App", "Relaunch Frontmost App Offline (Sandbox)")
+        case .relaunchFrontmostOnline:
+            return L10n.t("恢复正常联网重启当前 App", "Restore Frontmost App Online")
+        case .openNetworkManager:
+            return L10n.t("打开「应用网络管控」管理面板", "Open App Network Blocker Panel")
+        }
+    }
+}
+
 public struct WheelConfiguration: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 3
 
@@ -8,23 +53,26 @@ public struct WheelConfiguration: Codable, Equatable, Sendable {
     public var trigger: TriggerConfig
     public var appearance: AppearanceConfig
     public var profiles: [WheelProfile]
+    public var networkBlockRules: [NetworkBlockRule]
 
     public init(
         schemaVersion: Int = Self.currentSchemaVersion,
         language: AppLanguage = .system,
         trigger: TriggerConfig = .default,
         appearance: AppearanceConfig = .default,
-        profiles: [WheelProfile] = [.starterGlobalProfile()]
+        profiles: [WheelProfile] = [.starterGlobalProfile()],
+        networkBlockRules: [NetworkBlockRule] = []
     ) {
         self.schemaVersion = schemaVersion
         self.language = language
         self.trigger = trigger
         self.appearance = appearance
         self.profiles = profiles
+        self.networkBlockRules = networkBlockRules
     }
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, language, trigger, appearance, profiles
+        case schemaVersion, language, trigger, appearance, profiles, networkBlockRules
     }
 
     public init(from decoder: Decoder) throws {
@@ -34,6 +82,7 @@ public struct WheelConfiguration: Codable, Equatable, Sendable {
         self.trigger = try c.decodeIfPresent(TriggerConfig.self, forKey: .trigger) ?? .default
         self.appearance = try c.decodeIfPresent(AppearanceConfig.self, forKey: .appearance) ?? .default
         self.profiles = try c.decodeIfPresent([WheelProfile].self, forKey: .profiles) ?? [.starterGlobalProfile()]
+        self.networkBlockRules = try c.decodeIfPresent([NetworkBlockRule].self, forKey: .networkBlockRules) ?? []
     }
 
     public static func starterDefault() -> WheelConfiguration {
@@ -45,7 +94,8 @@ public struct WheelConfiguration: Codable, Equatable, Sendable {
             profiles: [
                 .starterGlobalProfile(),
                 .starterBrowserProfile()
-            ]
+            ],
+            networkBlockRules: []
         )
     }
 }
@@ -751,6 +801,7 @@ public enum ActionPayload: Codable, Equatable, Sendable {
     case systemAction(SystemActionKind)
     case officeAction(OfficeActionKind)
     case shiyingAction(ShiYingActionKind)
+    case networkAction(NetworkActionKind)
     case runAppleShortcut(name: String, passSelection: Bool)
     case runShellCommand(command: String)
     case appMenuCommand(menuPath: String)
@@ -771,6 +822,7 @@ public enum ActionPayload: Codable, Equatable, Sendable {
         case .systemAction: return L10n.t("系统效率工具", "System Utility")
         case .officeAction: return L10n.t("办公文档自动化", "Office & Document Automation")
         case .shiyingAction: return L10n.t("拾影 · 网页采集插件", "ShiYing Web Collector Plugin")
+        case .networkAction: return L10n.t("应用断网管控", "App Network Blocker")
         case .runAppleShortcut: return L10n.t("运行 Apple 快捷指令", "Run Apple Shortcut")
         case .runShellCommand: return L10n.t("运行 Shell 命令", "Run Shell Command")
         case .appMenuCommand: return L10n.t("直达 App 菜单命令", "App Menu Command")

@@ -10,6 +10,7 @@ final class EditorViewModel {
     enum EditorTab: String, CaseIterable, Identifiable {
         case wheels
         case trigger
+        case network
         case diagnostics
         var id: String { rawValue }
 
@@ -17,6 +18,7 @@ final class EditorViewModel {
             switch self {
             case .wheels: return L10n.t("轮盘编排", "Wheels")
             case .trigger: return L10n.t("触发与外观", "Trigger & Glass")
+            case .network: return L10n.t("网络管控", "Network")
             case .diagnostics: return L10n.t("权限与诊断", "Diagnostics")
             }
         }
@@ -134,7 +136,7 @@ struct EditorWindowView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 340)
+                .frame(width: 410)
 
                 Spacer()
 
@@ -214,6 +216,8 @@ struct EditorWindowView: View {
                     wheelEditorTab
                 case .trigger:
                     triggerAndAppearanceTab
+                case .network:
+                    networkBlockerTab
                 case .diagnostics:
                     diagnosticsTab
                 }
@@ -1068,6 +1072,7 @@ struct EditorWindowView: View {
                 case "system": binding.wrappedValue = .systemAction(.colorSamplerHex)
                 case "office": binding.wrappedValue = .officeAction(.formatDocx(.universityOfficialDoc))
                 case "shiying": binding.wrappedValue = .shiyingAction(.saveToSheying)
+                case "network": binding.wrappedValue = .networkAction(.toggleFrontmostAppOffline)
                 case "menu": binding.wrappedValue = .appMenuCommand(menuPath: "文件 > 导出")
                 case "macro": binding.wrappedValue = .macro(steps: [
                     MacroStep(title: "步骤 1：窗口左半屏", delayAfterMs: 120, action: .windowAction(.leftHalf)),
@@ -1098,6 +1103,7 @@ struct EditorWindowView: View {
             Text("系统效率工具（取色/截图/外观/静音）").tag("system")
             Text("办公文档自动化（转图/解压/Word排版/PDF/OCR）").tag("office")
             Text("拾影 · 网页采集插件（Chrome → 捨影 / Eagle）").tag("shiying")
+            Text(L10n.t("应用断网管控（离线沙盒 / 防火墙）", "App Network Blocker (Offline Sandbox / Firewall)")).tag("network")
             Text("打开文件 / 文件夹").tag("path")
             Text("打开网址（支持 {selection}）").tag("url")
             Text("插入文本片段").tag("snippet")
@@ -1339,6 +1345,27 @@ struct EditorWindowView: View {
                 Text("通过 ⌃⇧Y 指令通道联动「拾影 v1.7.4+」Chrome 扩展，原地触发且自动还原原剪贴板。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            }
+
+        case .networkAction(let netKind):
+            VStack(alignment: .leading, spacing: 8) {
+                Picker(L10n.t("网络管控动作", "Network Action"), selection: Binding<NetworkActionKind>(
+                    get: { netKind },
+                    set: { newKind in
+                        binding.wrappedValue = .networkAction(newKind)
+                        itemBinding.wrappedValue.icon = .sfSymbol(newKind == .relaunchFrontmostOnline ? "wifi" : "wifi.slash")
+                    }
+                )) {
+                    ForEach(NetworkActionKind.allCases, id: \.self) { kind in
+                        Text(kind.displayName).tag(kind)
+                    }
+                }
+                Text(L10n.t(
+                    "macOS 离线沙盒模式会通过系统 deny network* 规则断网重启目标 App（阻断出站与入站），无需付费证书；点击「网络管控」标签可集中管理所有应用。",
+                    "macOS Offline Sandbox relaunches the target app under macOS deny network* rules (blocks both outbound & inbound without a paid developer cert)."
+                ))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
 
         case .runAppleShortcut(let name, let passSelection):
@@ -1992,7 +2019,230 @@ struct EditorWindowView: View {
         }
     }
 
-    // MARK: - Tab 3: Permissions, Performance & JSON Import/Export
+    // MARK: - Tab 3: App Network Blocker (Offline Sandbox + Inbound Firewall)
+
+    private var networkBlockerTab: some View {
+        Form {
+            Section {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "wifi.slash")
+                        .font(.title2)
+                        .foregroundStyle(.red)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L10n.t("macOS 应用断网管控（离线沙盒 + 系统防火墙）", "macOS App Network Blocker (Offline Sandbox + Firewall)"))
+                            .font(.headline)
+                        Text(L10n.t(
+                            "「断网重启」会使用 macOS 原生 sandbox-exec (deny network*) 规则重启该 App，真实切断其出站与入站网络连接（无需关闭 SIP 或付费证书）；「入站防火墙」可同步写入 macOS 系统防火墙拦截入站连接。",
+                            "\"Relaunch Offline\" restarts the app inside a native macOS sandbox-exec (deny network*) sandbox to block both outbound and inbound sockets without disabling SIP; \"Inbound Firewall\" adds a macOS Application Firewall block rule."
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+
+                HStack(spacing: 10) {
+                    Button {
+                        addAppsToNetworkBlocker()
+                    } label: {
+                        Label(L10n.t("选择 .app 添加管控...", "Pick .app to Block..."), systemImage: "plus.app")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Menu {
+                        let running = runningRegularApps().filter { !AppNetworkBlockerService.shared.isProtected(bundleID: $0.bundleID) }
+                        if running.isEmpty {
+                            Text(L10n.t("暂无可捕获的应用", "No eligible running apps"))
+                        } else {
+                            ForEach(running, id: \.bundleID) { app in
+                                Button(app.name) {
+                                    addRunningAppToNetworkBlocker(name: app.name, bundleID: app.bundleID)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(L10n.t("添加正在运行的 App", "Add Running App"), systemImage: "macwindow")
+                    }
+                    .menuStyle(.borderedButton)
+                    .fixedSize()
+
+                    Spacer()
+
+                    if !vm.configuration.networkBlockRules.isEmpty {
+                        Button(role: .destructive) {
+                            restoreAllBlockedApps()
+                        } label: {
+                            Label(L10n.t("全部恢复联网", "Restore All Online"), systemImage: "wifi")
+                        }
+                    }
+                }
+            }
+
+            Section(L10n.t("已管控的应用列表（\(vm.configuration.networkBlockRules.count)）", "Managed Apps (\(vm.configuration.networkBlockRules.count))")) {
+                if vm.configuration.networkBlockRules.isEmpty {
+                    Text(L10n.t(
+                        "尚未添加应用。点击上方「选择 .app 添加管控」或在轮盘扇区中选择「应用断网管控」一键断网重启当前前台 App。",
+                        "No apps added yet. Click \"Pick .app to Block\" above or add an \"App Network Blocker\" slice to your wheel."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(vm.configuration.networkBlockRules.enumerated()), id: \.element.id) { idx, rule in
+                        let isOfflineNow = AppNetworkBlockerService.shared.isCurrentlyOffline(bundleID: rule.bundleID)
+                        HStack(spacing: 12) {
+                            if let icon = IconCache.shared.appIcon(bundleID: rule.bundleID) {
+                                Image(nsImage: icon)
+                                    .resizable()
+                                    .frame(width: 28, height: 28)
+                            } else {
+                                Image(systemName: "app.fill")
+                                    .font(.title2)
+                                    .frame(width: 28, height: 28)
+                            }
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(rule.appName)
+                                        .font(.body.weight(.semibold))
+                                    Text(isOfflineNow ? L10n.t("离线断网中", "Offline") : L10n.t("正常联网", "Online"))
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(isOfflineNow ? Color.red.opacity(0.18) : Color.green.opacity(0.16)))
+                                        .foregroundStyle(isOfflineNow ? Color.red : Color.green)
+                                }
+                                Text(rule.bundleID)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            if isOfflineNow {
+                                Button {
+                                    Task { @MainActor in
+                                        let res = await AppNetworkBlockerService.shared.relaunchOnline(
+                                            appPath: rule.appPath,
+                                            bundleID: rule.bundleID,
+                                            appName: rule.appName
+                                        )
+                                        if idx < vm.configuration.networkBlockRules.count {
+                                            vm.configuration.networkBlockRules[idx].isOfflineActive = false
+                                        }
+                                        vm.statusMessage = res.message
+                                        saveNow()
+                                    }
+                                } label: {
+                                    Label(L10n.t("恢复联网", "Restore Online"), systemImage: "wifi")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.green)
+                                .controlSize(.small)
+                            } else {
+                                Button {
+                                    Task { @MainActor in
+                                        let res = await AppNetworkBlockerService.shared.relaunchOffline(
+                                            appPath: rule.appPath,
+                                            bundleID: rule.bundleID,
+                                            appName: rule.appName
+                                        )
+                                        if res.success, idx < vm.configuration.networkBlockRules.count {
+                                            vm.configuration.networkBlockRules[idx].isOfflineActive = true
+                                        }
+                                        vm.statusMessage = res.message
+                                        saveNow()
+                                    }
+                                } label: {
+                                    Label(L10n.t("断网重启", "Relaunch Offline"), systemImage: "wifi.slash")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.red)
+                                .controlSize(.small)
+                            }
+
+                            Button {
+                                let targetBlock = !rule.blockInboundFirewall
+                                Task { @MainActor in
+                                    let res = await AppNetworkBlockerService.shared.setInboundFirewallBlocked(
+                                        appPath: rule.appPath,
+                                        blocked: targetBlock
+                                    )
+                                    if res.success, idx < vm.configuration.networkBlockRules.count {
+                                        vm.configuration.networkBlockRules[idx].blockInboundFirewall = targetBlock
+                                    }
+                                    vm.statusMessage = res.message
+                                    saveNow()
+                                }
+                            } label: {
+                                Text(rule.blockInboundFirewall
+                                    ? L10n.t("入站已禁", "In: Blocked")
+                                    : L10n.t("禁入站", "Block In"))
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+
+                            Button(role: .destructive) {
+                                vm.configuration.networkBlockRules.remove(at: idx)
+                                saveNow()
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        .padding(.vertical, 3)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func addAppsToNetworkBlocker() {
+        let picked = runAppOpenPanel(allowsMultiple: true)
+        guard !picked.isEmpty else { return }
+        for app in picked {
+            guard !AppNetworkBlockerService.shared.isProtected(bundleID: app.bundleID) else { continue }
+            if !vm.configuration.networkBlockRules.contains(where: { $0.bundleID.caseInsensitiveCompare(app.bundleID) == .orderedSame }) {
+                vm.configuration.networkBlockRules.insert(
+                    NetworkBlockRule(appName: app.name, bundleID: app.bundleID, appPath: app.path),
+                    at: 0
+                )
+            }
+        }
+        saveNow()
+    }
+
+    private func addRunningAppToNetworkBlocker(name: String, bundleID: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        if !vm.configuration.networkBlockRules.contains(where: { $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame }) {
+            vm.configuration.networkBlockRules.insert(
+                NetworkBlockRule(appName: name, bundleID: bundleID, appPath: url.path),
+                at: 0
+            )
+            saveNow()
+        }
+    }
+
+    private func restoreAllBlockedApps() {
+        let rules = vm.configuration.networkBlockRules
+        Task { @MainActor in
+            for i in vm.configuration.networkBlockRules.indices {
+                let rule = rules[i]
+                if AppNetworkBlockerService.shared.isCurrentlyOffline(bundleID: rule.bundleID) {
+                    _ = await AppNetworkBlockerService.shared.relaunchOnline(
+                        appPath: rule.appPath,
+                        bundleID: rule.bundleID,
+                        appName: rule.appName
+                    )
+                }
+                vm.configuration.networkBlockRules[i].isOfflineActive = false
+            }
+            vm.statusMessage = L10n.t("已恢复所有离线沙盒应用的正常联网", "Restored online access for all managed apps")
+            saveNow()
+        }
+    }
+
+    // MARK: - Tab 4: Permissions, Performance & JSON Import/Export
 
     private var diagnosticsTab: some View {
         Form {
@@ -2664,6 +2914,13 @@ struct EditorWindowView: View {
             }
         case .shiyingAction(let kind):
             return kind.shortBadge
+        case .networkAction(let kind):
+            switch kind {
+            case .toggleFrontmostAppOffline: return L10n.t("切断网", "Net")
+            case .relaunchFrontmostOffline: return L10n.t("断网", "Offline")
+            case .relaunchFrontmostOnline: return L10n.t("恢复网", "Online")
+            case .openNetworkManager: return L10n.t("网控", "Firewall")
+            }
         default:
             return nil
         }
@@ -2681,6 +2938,7 @@ struct EditorWindowView: View {
         case .systemAction: return "system"
         case .officeAction: return "office"
         case .shiyingAction: return "shiying"
+        case .networkAction: return "network"
         case .appMenuCommand: return "menu"
         case .macro: return "macro"
         case .runAppleShortcut: return "shortcut"

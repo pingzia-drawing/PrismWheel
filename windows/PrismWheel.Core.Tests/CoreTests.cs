@@ -120,4 +120,30 @@ public sealed class CoreTests
             L10n.Current = prev;
         }
     }
+
+    [Fact]
+    public void NetworkBlockRuleAndNetworkControlActionRoundTripThroughJson()
+    {
+        var config = PresetCatalog.CreateStarterConfiguration();
+        config.NetworkBlockRules.Add(new NetworkBlockRule
+        {
+            AppName = "Affinity",
+            ExecutablePath = @"C:\Program Files\Affinity\Designer 2\Designer.exe",
+            IsBlocked = true
+        });
+        config.Profiles[0].Items.Add(new WheelItem
+        {
+            Title = "Toggle Net",
+            ActionKind = ActionKind.NetworkControl,
+            NetworkAction = NetworkActionKind.ToggleFrontmostAppBlock
+        });
+
+        var json = ProfileStore.Serialize(config);
+        var decoded = ProfileStore.Deserialize(json);
+
+        Assert.NotNull(decoded);
+        Assert.Single(decoded!.NetworkBlockRules);
+        Assert.True(decoded.NetworkBlockRules[0].IsBlocked);
+        Assert.Equal(ActionKind.NetworkControl, decoded.Profiles[0].Items[^1].ActionKind);
+    }
 }

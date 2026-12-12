@@ -62,6 +62,7 @@ Stop memorizing dozens of cryptic hotkeys or hunting through nested menu bars: s
   - **Window Tiling**: Snap Left / Right / Top / Bottom / Center 80% / Maximize / Restore without stealing focus.
   - **Keyboard Shortcut Injection & App Switching**: Clean modifier handling and automatic un-minimizing of already-running app windows.
   - **Text Snippets & Clipboard Cleaner**: Paste reusable snippets with automatic clipboard restore; clean PDF CJK/English line breaks, normalize spacing, or format Markdown quotes.
+  - **App Network Blocker**: Block or restore internet access per app from the dedicated **Network** tab or a single wheel flick — powered by native **Windows Defender Firewall** (outbound + inbound rules) on Windows and **Offline Sandbox (`deny network*`) + System Firewall** on macOS.
   - **macOS Power Workflows**: Apple Vision offline screenshot OCR, batch Finder image conversion (JPG/PNG/WebP/HEIC), one-click Word academic formatting, PDF merge/compress, and Chrome extension bridge.
 - **Visual Wheel Editor & JSON Templates**: Drag-to-reorder slices, 50-step Undo/Redo, icon/color customization, pure JSON import/export with local shell-command security scanning.
 
@@ -71,8 +72,8 @@ Grab the latest builds from **[GitHub Releases](https://github.com/pingzia-drawi
 
 | Platform | Package | Requirements |
 | :--- | :--- | :--- |
-| **macOS** | `PrismWheel-v1.2.0-macOS-Universal.dmg` (or `.zip`) | macOS 14.0+ (Apple Silicon M1–M4 & Intel; Liquid Glass on macOS 26+) |
-| **Windows** | `PrismWheel-v1.2.0-Windows-x64-Portable.zip` | Windows 10 / 11 (x64, self-contained single-file `.exe`, no runtime needed) |
+| **macOS** | `PrismWheel-v1.3.0-macOS-Universal.dmg` (or `.zip`) | macOS 14.0+ (Apple Silicon M1–M4 & Intel; Liquid Glass on macOS 26+) |
+| **Windows** | `PrismWheel-v1.3.0-Windows-x64-Portable.zip` | Windows 10 / 11 (x64, self-contained single-file `.exe`, no runtime needed) |
 
 ### First-Launch Security Notes
 

@@ -62,6 +62,7 @@
   - **窗口快速分屏**：左/右/上/下半屏、居中 80%、最大化与还原；
   - **快捷键注入与应用唤醒**：自动清理修饰键防串键、一键拉起已运行或最小化的窗口；
   - **文本片段与剪贴板清洗**：插入常用片段自动还原剪贴板；一键去 PDF 换行、规范中英文间距、转 Markdown 引用；
+  - **应用断网管控（禁止 App 联网）**：内置独立「网络管控」标签页与轮盘快捷动作 —— Windows 原生调用 **Windows Defender 防火墙**拦截出站 + 入站连接；macOS 支持 **离线沙盒断网重启（`deny network*`）+ 系统防火墙入站拦截**，并内置系统核心进程防误封保护与一键全部恢复联网；
   - **macOS 专属办公流**：Apple Vision 离线截屏 OCR、访达图片批量转格式、Word 学术规范一键排版、PDF 合订压缩及 Chrome 扩展联动。
 - **可视化编排器与 JSON 模板**：拖拽排序、撤销/重做、图标配色自定义、纯 JSON 社区模板一键导入导出。
 
@@ -71,8 +72,8 @@
 
 | 平台 | 安装包 | 系统要求 |
 | :--- | :--- | :--- |
-| **macOS** | `PrismWheel-v1.2.0-macOS-Universal.dmg`（或 `.zip`） | macOS 14.0+（Apple Silicon M1–M4 与 Intel 通用，macOS 26+ 原生液态玻璃） |
-| **Windows** | `PrismWheel-v1.2.0-Windows-x64-Portable.zip` | Windows 10 / 11（64 位绿色免安装版，无需额外安装 .NET 运行库） |
+| **macOS** | `PrismWheel-v1.3.0-macOS-Universal.dmg`（或 `.zip`） | macOS 14.0+（Apple Silicon M1–M4 与 Intel 通用，macOS 26+ 原生液态玻璃） |
+| **Windows** | `PrismWheel-v1.3.0-Windows-x64-Portable.zip` | Windows 10 / 11（64 位绿色免安装版，无需额外安装 .NET 运行库） |
 
 ### 首次打开放行说明
 

@@ -11,6 +11,9 @@ namespace PrismWheel.App.Services;
 internal sealed class ActionExecutor
 {
     public event Action<string>? FeedbackRaised;
+    public event Action? OpenNetworkManagerRequested;
+    public event Action<NetworkBlockRule>? NetworkRuleUpdated;
+    public Func<string, bool>? IsPathCurrentlyBlocked;
 
     public async Task ExecuteAsync(WheelItem item, IntPtr targetWindow)
     {
@@ -60,6 +63,67 @@ internal sealed class ActionExecutor
                 await SendHotkeyAsync("Ctrl+V");
                 FeedbackRaised?.Invoke(WheelItem.TextRuleDisplayName(item.TextRule));
                 break;
+
+            case ActionKind.NetworkControl:
+                await ExecuteNetworkControlAsync(item.NetworkAction, targetWindow);
+                break;
+        }
+    }
+
+    private async Task ExecuteNetworkControlAsync(NetworkActionKind kind, IntPtr targetWindow)
+    {
+        if (kind == NetworkActionKind.OpenNetworkManager)
+        {
+            OpenNetworkManagerRequested?.Invoke();
+            return;
+        }
+
+        string appName = string.Empty;
+        string exePath = string.Empty;
+        if (targetWindow != IntPtr.Zero)
+        {
+            _ = Win32.GetWindowThreadProcessId(targetWindow, out uint pid);
+            if (pid > 0)
+            {
+                exePath = Win32.TryGetProcessExecutablePath((int)pid) ?? string.Empty;
+                appName = string.IsNullOrEmpty(exePath) ? string.Empty : System.IO.Path.GetFileNameWithoutExtension(exePath);
+            }
+        }
+        if (string.IsNullOrEmpty(exePath))
+        {
+            var info = Win32.InspectForegroundProcessInfo();
+            if (!info.IsDesktop)
+            {
+                appName = info.ProcessName;
+                exePath = info.ExecutablePath;
+            }
+        }
+
+        if (string.IsNullOrEmpty(exePath))
+        {
+            FeedbackRaised?.Invoke(L10n.T("未识别到前台应用程序", "No foreground app detected"));
+            return;
+        }
+
+        bool currentlyBlocked = IsPathCurrentlyBlocked?.Invoke(exePath) ?? false;
+        bool wantBlock = kind switch
+        {
+            NetworkActionKind.ToggleFrontmostAppBlock => !currentlyBlocked,
+            NetworkActionKind.BlockFrontmostApp => true,
+            NetworkActionKind.UnblockFrontmostApp => false,
+            _ => false
+        };
+
+        var (ok, msg) = await WindowsFirewallService.SetAppBlockedAsync(appName, exePath, wantBlock);
+        FeedbackRaised?.Invoke(msg);
+        if (ok)
+        {
+            NetworkRuleUpdated?.Invoke(new NetworkBlockRule
+            {
+                AppName = appName,
+                ExecutablePath = exePath,
+                IsBlocked = wantBlock
+            });
         }
     }
 

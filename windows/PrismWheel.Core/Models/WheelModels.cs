@@ -37,7 +37,25 @@ public enum ActionKind
     PasteSnippet,
     TransformClipboard,
     WindowTile,
+    NetworkControl,
     Submenu
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum NetworkActionKind
+{
+    ToggleFrontmostAppBlock,
+    BlockFrontmostApp,
+    UnblockFrontmostApp,
+    OpenNetworkManager
+}
+
+public sealed class NetworkBlockRule
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string AppName { get; set; } = string.Empty;
+    public string ExecutablePath { get; set; } = string.Empty;
+    public bool IsBlocked { get; set; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -132,6 +150,7 @@ public sealed class WheelItem
     public bool RestoreClipboard { get; set; } = true;
     public WindowTileKind WindowTile { get; set; } = WindowTileKind.LeftHalf;
     public TextTransformRule TextRule { get; set; } = TextTransformRule.CleanPdfLineBreaks;
+    public NetworkActionKind NetworkAction { get; set; } = NetworkActionKind.ToggleFrontmostAppBlock;
     public List<WheelItem> Children { get; set; } = new();
 
     [JsonIgnore]
@@ -146,7 +165,17 @@ public sealed class WheelItem
         ActionKind.PasteSnippet => L10n.T("插入文本片段", "Paste Text Snippet"),
         ActionKind.TransformClipboard => L10n.T("剪贴板文本清洗", "Clean Clipboard Text"),
         ActionKind.WindowTile => L10n.T("窗口快速分屏", "Window Tiling"),
+        ActionKind.NetworkControl => L10n.T("应用断网管控（防火墙）", "App Network Blocker (Firewall)"),
         ActionKind.Submenu => L10n.T("多级分组弧带", "Nested Submenu Arc"),
+        _ => kind.ToString()
+    };
+
+    public static string NetworkActionDisplayName(NetworkActionKind kind) => kind switch
+    {
+        NetworkActionKind.ToggleFrontmostAppBlock => L10n.T("一键切换当前 App 断网 / 恢复联网", "Toggle Frontmost App Block / Allow"),
+        NetworkActionKind.BlockFrontmostApp => L10n.T("禁止当前前台 App 联网（防火墙）", "Block Frontmost App Network"),
+        NetworkActionKind.UnblockFrontmostApp => L10n.T("恢复当前前台 App 联网", "Allow Frontmost App Network"),
+        NetworkActionKind.OpenNetworkManager => L10n.T("打开「应用网络管控」面板", "Open App Network Blocker"),
         _ => kind.ToString()
     };
 
@@ -193,4 +222,5 @@ public sealed class WheelConfiguration
     public TriggerConfig Trigger { get; set; } = new();
     public AppearanceConfig Appearance { get; set; } = new();
     public List<WheelProfile> Profiles { get; set; } = new();
+    public List<NetworkBlockRule> NetworkBlockRules { get; set; } = new();
 }

@@ -30,6 +30,7 @@
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="NavWheelsRadio" Style="{StaticResource SegmentTabRadio}" Content="轮盘编排" IsChecked="True" Checked="NavTab_Changed" />
                         <RadioButton x:Name="NavTriggerRadio" Style="{StaticResource SegmentTabRadio}" Content="触发与玻璃外观" Checked="NavTab_Changed" />
+                        <RadioButton x:Name="NavNetworkRadio" Style="{StaticResource SegmentTabRadio}" Content="网络管控" Checked="NavTab_Changed" />
                         <RadioButton x:Name="NavDiagRadio" Style="{StaticResource SegmentTabRadio}" Content="诊断与备份" Checked="NavTab_Changed" />
                     </StackPanel>
                 </Border>
@@ -207,6 +208,13 @@
                                     <ComboBox x:Name="TextRuleCombo" Style="{StaticResource DarkComboBox}" Height="30" SelectionChanged="SliceCombo_Changed" />
                                 </StackPanel>
 
+                                <!-- App Network Blocker Selector -->
+                                <StackPanel x:Name="NetworkActionSection" Visibility="Collapsed">
+                                    <TextBlock x:Name="NetworkActionLabel" Text="防火墙断网动作" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" Margin="0,0,0,5" />
+                                    <ComboBox x:Name="NetworkActionCombo" Style="{StaticResource DarkComboBox}" Height="30" SelectionChanged="SliceCombo_Changed" />
+                                    <TextBlock x:Name="NetworkActionHint" Text="通过 Windows Defender 防火墙原生拦截当前前台应用的出站与入站连接（弹窗确认一次 UAC 管理员权限即可生效）。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                </StackPanel>
+
                                 <!-- Submenu Inspector Actions -->
                                 <StackPanel x:Name="SubmenuSection" Visibility="Collapsed">
                                     <TextBlock x:Name="SubmenuHintText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,8" />
@@ -335,7 +343,30 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- PAGE 3: Diagnostics & JSON Backup -->
+        <!-- PAGE 3: App Network Blocker (Native Windows Defender Firewall) -->
+        <ScrollViewer x:Name="PageNetwork" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="780" Margin="28,20,28,32">
+                <TextBlock x:Name="NetworkPageHeader" Text="Windows 应用断网管控（Windows Defender 防火墙 · 出站 + 入站全拦截）" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,0,0,8" />
+
+                <Border Style="{StaticResource DarkCard}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock x:Name="NetworkPageDesc" Text="选择任意 .exe 应用程序，即可通过系统自带的 Windows Defender 防火墙一键写入出站与入站阻断规则（即时生效、重启后持续有效、随时一键恢复联网；已自动保护系统核心进程防误封）。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
+                        <WrapPanel>
+                            <Button x:Name="AddNetworkExeBtn" Style="{StaticResource PrimaryPillButton}" Content="+ 浏览 .exe 添加管控..." Margin="0,0,10,4" Click="AddNetworkExeBtn_Click" />
+                            <Button x:Name="AddRunningNetworkAppBtn" Style="{StaticResource DarkButton}" Content="捕获正在运行的应用 ▾" Margin="0,0,10,4" Click="AddRunningNetworkAppBtn_Click" />
+                            <Button x:Name="UnblockAllAppsBtn" Style="{StaticResource DangerButton}" Content="全部恢复联网" Margin="0,0,0,4" Click="UnblockAllAppsBtn_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="NetworkListHeader" Text="已管控的应用列表" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,0,0,8" />
+                <Border Style="{StaticResource DarkCard}" Padding="12">
+                    <StackPanel x:Name="NetworkRulesHost" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- PAGE 4: Diagnostics & JSON Backup -->
         <ScrollViewer x:Name="PageDiag" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel MaxWidth="720" Margin="28,20,28,32">
                 <TextBlock x:Name="DiagStatusHeader" Text="运行状态与引擎信息" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="4,0,0,6" />

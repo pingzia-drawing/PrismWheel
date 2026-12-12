@@ -60,6 +60,29 @@ public partial class App : System.Windows.Application
         SetupTrayIcon();
         L10n.LanguageChanged += () => Dispatcher.BeginInvoke(RebuildTrayMenu);
 
+        _executor.FeedbackRaised += msg => Dispatcher.BeginInvoke(() =>
+        {
+            _trayIcon?.ShowBalloonTip(2500, "PrismWheel", msg, Forms.ToolTipIcon.Info);
+        });
+        _executor.OpenNetworkManagerRequested += () => Dispatcher.BeginInvoke(() => OpenEditor(openNetworkTab: true));
+        _executor.IsPathCurrentlyBlocked = exePath =>
+            _config.NetworkBlockRules.Any(r => r.IsBlocked && r.ExecutablePath.Equals(exePath, StringComparison.OrdinalIgnoreCase));
+        _executor.NetworkRuleUpdated += rule => Dispatcher.BeginInvoke(() =>
+        {
+            var existing = _config.NetworkBlockRules.FirstOrDefault(r => r.ExecutablePath.Equals(rule.ExecutablePath, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                existing.IsBlocked = rule.IsBlocked;
+                existing.AppName = rule.AppName;
+            }
+            else
+            {
+                _config.NetworkBlockRules.Insert(0, rule);
+            }
+            _store.Save(_config);
+            _editorWindow?.RefreshNetworkRulesFromOutside();
+        });
+
         // Open editor on launch so users immediately see PrismWheel is running and ready
         OpenEditor();
     }
@@ -116,6 +139,7 @@ public partial class App : System.Windows.Application
 
         menu.Items.Add(L10n.T("预览效率轮盘", "Preview Wheel"), null, (_, _) => ShowCenterPreview(null));
         menu.Items.Add(L10n.T("轮盘编排器与设置...", "Wheel Editor & Settings..."), null, (_, _) => OpenEditor());
+        menu.Items.Add(L10n.T("应用网络管控（禁止联网）...", "App Network Blocker..."), null, (_, _) => OpenEditor(openNetworkTab: true));
 
         bool paused = _hookService?.IsPaused ?? false;
         menu.Items.Add(
@@ -210,10 +234,11 @@ public partial class App : System.Windows.Application
         _overlayWindow.ShowAtScreenPoint(pt, targetProfile, _config);
     }
 
-    private void OpenEditor()
+    private void OpenEditor(bool openNetworkTab = false)
     {
         if (_editorWindow is { IsLoaded: true })
         {
+            if (openNetworkTab) _editorWindow.SelectNetworkTab();
             _editorWindow.Activate();
             return;
         }
@@ -237,6 +262,7 @@ public partial class App : System.Windows.Application
             });
 
         _editorWindow.Closed += (_, _) => _editorWindow = null;
+        if (openNetworkTab) _editorWindow.SelectNetworkTab();
         _editorWindow.Show();
         _editorWindow.Activate();
     }

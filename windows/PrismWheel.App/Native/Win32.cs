@@ -205,9 +205,46 @@ internal static class Win32
         }
     }
 
-    public static List<(string Title, string ProcessName)> ListRunningWindowApps()
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+    public static string? TryGetProcessExecutablePath(int pid)
     {
-        var results = new List<(string Title, string ProcessName)>();
+        if (pid <= 0) return null;
+        IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+        if (handle == IntPtr.Zero) return null;
+        try
+        {
+            var sb = new StringBuilder(1024);
+            uint size = (uint)sb.Capacity;
+            return QueryFullProcessImageName(handle, 0, sb, ref size) ? sb.ToString() : null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    public static (IntPtr Handle, string ProcessName, string ExecutablePath, bool IsDesktop) InspectForegroundProcessInfo()
+    {
+        var (hwnd, procName, isDesktop) = InspectForegroundWindow();
+        if (hwnd == IntPtr.Zero || isDesktop) return (hwnd, procName, string.Empty, true);
+        _ = GetWindowThreadProcessId(hwnd, out uint pid);
+        var path = TryGetProcessExecutablePath((int)pid) ?? string.Empty;
+        return (hwnd, procName, path, false);
+    }
+
+    public static List<(string Title, string ProcessName, string ExecutablePath)> ListRunningWindowApps()
+    {
+        var results = new List<(string Title, string ProcessName, string ExecutablePath)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int selfPid = Environment.ProcessId;
         foreach (var proc in Process.GetProcesses())
@@ -216,9 +253,10 @@ internal static class Win32
             {
                 if (proc.Id == selfPid || proc.MainWindowHandle == IntPtr.Zero) continue;
                 if (string.IsNullOrWhiteSpace(proc.MainWindowTitle)) continue;
+                var exePath = TryGetProcessExecutablePath(proc.Id) ?? string.Empty;
                 if (seen.Add(proc.ProcessName))
                 {
-                    results.Add((proc.MainWindowTitle, proc.ProcessName));
+                    results.Add((proc.MainWindowTitle, proc.ProcessName, exePath));
                 }
             }
             catch

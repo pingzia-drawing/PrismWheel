@@ -507,4 +507,28 @@ struct PrismWheelCoreTests {
         #expect(!L10n.isEnglish)
         #expect(WindowActionKind.leftHalf.displayName == "窗口靠左半屏")
     }
+
+    @Test("NetworkBlockRule and NetworkActionKind round-trip cleanly through JSON")
+    func networkBlockerModelsRoundTrip() throws {
+        var config = WheelConfiguration.starterDefault()
+        config.networkBlockRules.append(
+            NetworkBlockRule(
+                appName: "Affinity",
+                bundleID: "com.canva.affinity",
+                appPath: "/Applications/Affinity.app",
+                blockInboundFirewall: true,
+                isOfflineActive: true
+            )
+        )
+        config.profiles[0].items.append(
+            WheelItem(title: "切断网", icon: .sfSymbol("wifi.slash"), action: .networkAction(.toggleFrontmostAppOffline))
+        )
+
+        let store = ProfileStore()
+        let data = try store.encodeConfiguration(config)
+        let decoded = try store.decodeConfiguration(from: data)
+        #expect(decoded == config)
+        #expect(decoded.networkBlockRules.count == 1)
+        #expect(decoded.networkBlockRules[0].bundleID == "com.canva.affinity")
+    }
 }
