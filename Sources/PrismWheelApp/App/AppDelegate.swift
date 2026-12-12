@@ -22,9 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         NSApp.applicationIconImage = BrandIcon.appIconImage
-        setupMainMenu()
-
         configuration = store.loadOrCreateDefault()
+        L10n.current = configuration.language
+        setupMainMenu()
         // Persist any v1/v2 -> v3 trigger migration immediately.
         try? store.save(configuration)
         DynamicGroupProvider.shared.startMonitoringClipboard()
@@ -72,46 +72,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // App Menu
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "隐藏 PrismWheel", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L10n.t("隐藏 PrismWheel", "Hide PrismWheel"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 PrismWheel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L10n.t("退出 PrismWheel", "Quit PrismWheel"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
         // Edit Menu (enables Cmd+Z/Shift+Cmd+Z undo/redo & Cmd+C/V/X/A in every TextField/TextEditor!)
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "编辑")
+        let editMenu = NSMenu(title: L10n.t("编辑", "Edit"))
 
-        let undoItem = NSMenuItem(title: "撤销", action: #selector(performSmartUndo), keyEquivalent: "z")
+        let undoItem = NSMenuItem(title: L10n.t("撤销", "Undo"), action: #selector(performSmartUndo), keyEquivalent: "z")
         undoItem.target = self
         editMenu.addItem(undoItem)
 
-        let redoItem = NSMenuItem(title: "重做", action: #selector(performSmartRedo), keyEquivalent: "Z")
+        let redoItem = NSMenuItem(title: L10n.t("重做", "Redo"), action: #selector(performSmartRedo), keyEquivalent: "Z")
         redoItem.keyEquivalentModifierMask = [.command, .shift]
         redoItem.target = self
         editMenu.addItem(redoItem)
 
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L10n.t("剪切", "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L10n.t("拷贝", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L10n.t("粘贴", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
 
         let pastePlainItem = NSMenuItem(
-            title: "粘贴并匹配样式",
+            title: L10n.t("粘贴并匹配样式", "Paste and Match Style"),
             action: #selector(NSTextView.pasteAsPlainText(_:)),
             keyEquivalent: "V"
         )
         pastePlainItem.keyEquivalentModifierMask = [.command, .option, .shift]
         editMenu.addItem(pastePlainItem)
 
-        editMenu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: L10n.t("全选", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
         // Window Menu
         let windowMenuItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "窗口")
-        windowMenu.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let windowMenu = NSMenu(title: L10n.t("窗口", "Window"))
+        windowMenu.addItem(withTitle: L10n.t("关闭窗口", "Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 
@@ -156,42 +156,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.image = BrandIcon.menuBarTemplateImage
             button.image?.isTemplate = true
         }
+        self.statusItem = item
+        rebuildStatusMenu()
+    }
 
+    private func rebuildStatusMenu() {
+        guard let item = statusItem else { return }
         let menu = NSMenu()
 
-        let infoItem = NSMenuItem(title: "状态：初始化中...", action: #selector(handleStatusInfoClick), keyEquivalent: "")
+        let infoItem = NSMenuItem(title: L10n.t("状态：初始化中...", "Status: Initializing..."), action: #selector(handleStatusInfoClick), keyEquivalent: "")
         infoItem.target = self
         self.statusInfoMenuItem = infoItem
         menu.addItem(infoItem)
         menu.addItem(.separator())
 
-        let previewItem = NSMenuItem(title: "预览 Liquid Glass 轮盘", action: #selector(previewWheel), keyEquivalent: "p")
+        let previewItem = NSMenuItem(title: L10n.t("预览 Liquid Glass 轮盘", "Preview Liquid Glass Wheel"), action: #selector(previewWheel), keyEquivalent: "p")
         previewItem.target = self
         menu.addItem(previewItem)
 
-        let editorItem = NSMenuItem(title: "轮盘编排器与设置...", action: #selector(openEditor), keyEquivalent: ",")
+        let editorItem = NSMenuItem(title: L10n.t("轮盘编排器与设置...", "Wheel Editor & Settings..."), action: #selector(openEditor), keyEquivalent: ",")
         editorItem.target = self
         menu.addItem(editorItem)
 
-        let pauseItem = NSMenuItem(title: "暂停全局热键监听", action: #selector(togglePause), keyEquivalent: "")
+        let isPaused = inputHookService?.isPaused ?? false
+        let pauseTitle = isPaused
+            ? L10n.t("恢复全局热键监听", "Resume Global Hotkey Listener")
+            : L10n.t("暂停全局热键监听", "Pause Global Hotkey Listener")
+        let pauseItem = NSMenuItem(title: pauseTitle, action: #selector(togglePause), keyEquivalent: "")
         pauseItem.target = self
         self.pauseMenuItem = pauseItem
         menu.addItem(pauseItem)
 
+        // Language quick switcher submenu in menu bar
+        let langParent = NSMenuItem(title: L10n.t("界面语言 (Language)", "Language (语言)"), action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        for lang in AppLanguage.allCases {
+            let langItem = NSMenuItem(title: lang.displayName, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            langItem.target = self
+            langItem.representedObject = lang.rawValue
+            langItem.state = (configuration.language == lang) ? .on : .off
+            langMenu.addItem(langItem)
+        }
+        langParent.submenu = langMenu
+        menu.addItem(langParent)
+
         menu.addItem(.separator())
 
-        let permItem = NSMenuItem(title: "权限状态与引导...", action: #selector(openOnboarding), keyEquivalent: "")
+        let permItem = NSMenuItem(title: L10n.t("权限状态与引导...", "Permissions & Onboarding..."), action: #selector(openOnboarding), keyEquivalent: "")
         permItem.target = self
         menu.addItem(permItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出 PrismWheel", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.t("退出 PrismWheel", "Quit PrismWheel"), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
         item.menu = menu
-        self.statusItem = item
+        updateStatusInfoMenuItem()
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let lang = AppLanguage(rawValue: raw) else { return }
+        var updated = configuration
+        updated.language = lang
+        editorViewModel?.configuration.language = lang
+        applyAndSave(updated)
     }
 
     @objc private func previewWheel() {
@@ -230,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "PrismWheel · 轮盘编排器与设置"
+        window.title = L10n.t("PrismWheel · 轮盘编排器与设置", "PrismWheel · Wheel Editor & Settings")
         window.center()
         window.contentView = NSHostingView(rootView: view)
         window.isReleasedWhenClosed = false
@@ -268,7 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "PrismWheel · 权限引导"
+        window.title = L10n.t("PrismWheel · 权限引导", "PrismWheel · Permissions Guide")
         window.center()
         window.contentView = NSHostingView(rootView: view)
         window.isReleasedWhenClosed = false
@@ -280,7 +311,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func togglePause() {
         guard let hook = inputHookService else { return }
         hook.isPaused.toggle()
-        pauseMenuItem?.title = hook.isPaused ? "恢复全局热键监听" : "暂停全局热键监听"
+        pauseMenuItem?.title = hook.isPaused
+            ? L10n.t("恢复全局热键监听", "Resume Global Hotkey Listener")
+            : L10n.t("暂停全局热键监听", "Pause Global Hotkey Listener")
     }
 
     @objc private func quitApp() {
@@ -288,12 +321,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func applyAndSave(_ newConfig: WheelConfiguration) {
+        let languageChanged = (configuration.language != newConfig.language)
         configuration = newConfig
+        L10n.current = newConfig.language
         try? store.save(newConfig)
         overlayController?.applyConfiguration(newConfig)
         inputHookService?.triggerConfig = newConfig.trigger
         inputHookService?.ensureHealthy()
-        updateStatusInfoMenuItem()
+        if languageChanged {
+            setupMainMenu()
+            rebuildStatusMenu()
+            editorWindow?.title = L10n.t("PrismWheel · 轮盘编排器与设置", "PrismWheel · Wheel Editor & Settings")
+            onboardingWindow?.title = L10n.t("PrismWheel · 权限引导", "PrismWheel · Permissions Guide")
+        } else {
+            updateStatusInfoMenuItem()
+        }
     }
 
     @objc private func handleStatusInfoClick() {
@@ -308,13 +350,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusInfoMenuItem() {
         permissionManager.refresh()
         if !permissionManager.hasAccessibility {
-            statusInfoMenuItem?.title = "⚠️ 辅助功能未生效（点此修复快捷键与分屏）"
+            statusInfoMenuItem?.title = L10n.t(
+                "⚠️ 辅助功能未生效（点此修复快捷键与分屏）",
+                "⚠️ Accessibility Needed (Click to Fix Shortcuts & Tiling)"
+            )
             statusInfoMenuItem?.isEnabled = true
             return
         }
         let backend = inputHookService?.activeBackend.rawValue ?? InputHookBackend.stopped.rawValue
         let triggerText = configuration.trigger.summaryDescription
-        statusInfoMenuItem?.title = "呼出：\(triggerText) · \(backend)"
+        statusInfoMenuItem?.title = L10n.t("呼出：\(triggerText) · \(backend)", "Trigger: \(triggerText) · \(backend)")
         statusInfoMenuItem?.isEnabled = false
     }
 }

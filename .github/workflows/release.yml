@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.1)"
+        description: "Release tag (e.g. v1.1.0)"
         required: true
         type: string
 
@@ -15,9 +15,12 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
-    name: Build Universal DMG/ZIP & Publish Release
+  build-macos:
+    name: Package macOS Universal (DMG + ZIP)
     runs-on: macos-26
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,15 +36,8 @@ jobs:
           VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Release tag: ${TAG} (version: ${VERSION})"
 
-      - name: Show toolchain versions
-        run: |
-          sw_vers
-          xcodebuild -version
-          swift --version
-
-      - name: Run unit tests before packaging
+      - name: Run macOS unit tests
         run: ./scripts/run_tests.sh
 
       - name: Build Universal macOS DMG & ZIP
@@ -49,28 +45,118 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
         run: ./scripts/package_release.sh
 
-      - name: Generate SHA-256 checksums and release notes
-        env:
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: |
+            dist/PrismWheel-v*-macOS-Universal.dmg
+            dist/PrismWheel-v*-macOS-Universal.zip
+
+  build-windows:
+    name: Package Windows x64 Portable (ZIP)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve version
+        id: meta
+        shell: pwsh
         run: |
-          cd dist
-          shasum -a 256 "PrismWheel-v${VERSION}-macOS-Universal.dmg" "PrismWheel-v${VERSION}-macOS-Universal.zip" > SHA256SUMS.txt
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { $env:GITHUB_REF_NAME }
+          $ver = $tag.TrimStart("v")
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Run Windows unit tests
+        run: dotnet test windows/PrismWheel.Core.Tests/PrismWheel.Core.Tests.csproj -c Release
+
+      - name: Publish self-contained single-file PrismWheel.exe (win-x64)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          dotnet publish windows/PrismWheel.App/PrismWheel.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:Version=$ver `
+            -o dist/win-x64
+
+          $lines = @(
+            "PrismWheel v$ver for Windows (x64 Portable)",
+            "==================================================",
+            "1. Double-click PrismWheel.exe to run (no installer or .NET runtime required).",
+            "2. PrismWheel lives in the Windows System Tray (bottom-right). Right-click or double-click the icon to open the Wheel Editor & Settings.",
+            "3. Default triggers: Hold Alt for 0.45s, or click Middle Mouse Button.",
+            "4. Languages: Switch between Simplified Chinese and English anytime from the top toolbar or Tray menu.",
+            "5. If Windows SmartScreen shows a warning (unsigned open-source build), click 'More info' -> 'Run anyway'."
+          )
+          Set-Content -Path dist/win-x64/README-Windows.txt -Value ($lines -join "`r`n") -Encoding UTF8
+
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          Compress-Archive -Path dist/win-x64/PrismWheel.exe, dist/win-x64/Assets, dist/win-x64/README-Windows.txt `
+            -DestinationPath "dist/release/PrismWheel-v$ver-Windows-x64-Portable.zip" -Force
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: dist/release/PrismWheel-v*-Windows-x64-Portable.zip
+
+  publish-release:
+    name: Publish Cross-Platform GitHub Release
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-artifacts
+          path: release-assets
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-artifacts
+          path: release-assets
+
+      - name: Generate SHA-256 checksums and bilingual release notes
+        env:
+          TAG: ${{ needs.build-macos.outputs.tag }}
+          VERSION: ${{ needs.build-macos.outputs.version }}
+        run: |
+          cd release-assets
+          sha256sum PrismWheel-v* > SHA256SUMS.txt
           cat SHA256SUMS.txt
           python3 -c '
           import os
           tag = os.environ["TAG"]
+          ver = os.environ["VERSION"]
           sums = open("SHA256SUMS.txt").read().strip()
           notes = (
-              f"## PrismWheel {tag} (macOS Universal)\n\n"
-              "- **系统支持**：macOS 14.0 (Sonoma) / 15 (Sequoia) / 26+ (Tahoe 原生 Liquid Glass)\n"
-              "- **芯片架构**：Universal 通用二进制（原生支持 Apple Silicon 与 Intel Mac）\n\n"
-              "### 首次打开放行说明\n"
-              "如 macOS 提示“无法验证开发者 / 已损坏”，拖入「应用程序」后在终端执行一行命令即可放行（仅首次需要）：\n"
-              "```bash\n"
-              "xattr -cr /Applications/PrismWheel.app\n"
-              "```\n\n"
-              "### SHA-256 校验值\n"
+              f"## PrismWheel {tag} — macOS Universal + Windows x64 (Bilingual: English / 简体中文)\n\n"
+              "### Downloads\n"
+              f"- **macOS (Apple Silicon & Intel, macOS 14.0+ / Liquid Glass on macOS 26+)**: `PrismWheel-v{ver}-macOS-Universal.dmg` (or `.zip`)\n"
+              f"- **Windows 10 / 11 (x64 Portable, zero runtime install needed)**: `PrismWheel-v{ver}-Windows-x64-Portable.zip`\n\n"
+              "### Highlights\n"
+              "- **New Windows Edition**: Native .NET 8 WPF + Win32 low-level hook (`Alt` hold or Middle/Side mouse button), non-activating 3-ring glass wheel, Win32 window tiling, app-aware context switching, clipboard text cleaner, and visual wheel editor.\n"
+              "- **Bilingual UI (简体中文 / English)**: Instant language switcher in both macOS & Windows apps (Follow System / Simplified Chinese / English).\n\n"
+              "### First-Launch Security Notes\n"
+              "- **macOS**: If Gatekeeper warns about an unverified developer, drag `PrismWheel.app` to `Applications` and run once:\n"
+              "  ```bash\n"
+              "  xattr -cr /Applications/PrismWheel.app\n"
+              "  ```\n"
+              "- **Windows**: Extract the ZIP and run `PrismWheel.exe`. If SmartScreen appears, click **More info → Run anyway**.\n\n"
+              "### SHA-256 Checksums\n"
               "```text\n"
               f"{sums}\n"
               "```\n"
@@ -81,21 +167,14 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ needs.build-macos.outputs.tag }}
         run: |
+          cd release-assets
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" \
-              "dist/PrismWheel-v${VERSION}-macOS-Universal.dmg" \
-              "dist/PrismWheel-v${VERSION}-macOS-Universal.zip" \
-              "dist/SHA256SUMS.txt" \
-              --clobber
+            gh release upload "${TAG}" PrismWheel-v* SHA256SUMS.txt --clobber
           else
-            gh release create "${TAG}" \
-              "dist/PrismWheel-v${VERSION}-macOS-Universal.dmg" \
-              "dist/PrismWheel-v${VERSION}-macOS-Universal.zip" \
-              "dist/SHA256SUMS.txt" \
-              --title "PrismWheel ${TAG} (macOS Universal)" \
-              --notes-file dist/RELEASE_NOTES.md \
-              --generate-notes
+            gh release create "${TAG}" PrismWheel-v* SHA256SUMS.txt \
+              --title "PrismWheel ${TAG} (macOS Universal + Windows x64)" \
+              --notes-file RELEASE_NOTES.md \
+              --latest
           fi

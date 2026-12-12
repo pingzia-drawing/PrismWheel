@@ -1,3 +1,4 @@
+import PrismWheelCore
 import SwiftUI
 
 struct OnboardingView: View {
@@ -14,9 +15,12 @@ struct OnboardingView: View {
                     .scaledToFit()
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("PrismWheel 权限引导")
+                    Text(L10n.t("PrismWheel 权限引导", "PrismWheel Permissions Guide"))
                         .font(.title2.bold())
-                    Text("独立分发版原生液态玻璃轮盘需要两项系统隐私授权以实现全局低延迟唤起与快捷键注入。")
+                    Text(L10n.t(
+                        "独立分发版原生液态玻璃轮盘需要两项系统隐私授权以实现全局低延迟唤起与快捷键注入。",
+                        "PrismWheel requires two macOS privacy permissions for zero-latency global activation and shortcut injection."
+                    ))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -25,26 +29,35 @@ struct OnboardingView: View {
             Divider()
 
             permissionRow(
-                title: "输入监控（Input Monitoring）",
-                detail: "用于全局监听按住/松开热键与指针方向划动（全本地离线处理，绝不记录输入内容）。",
+                title: L10n.t("输入监控（Input Monitoring）", "Input Monitoring"),
+                detail: L10n.t(
+                    "用于全局监听按住/松开热键与指针方向划动（全本地离线处理，绝不记录输入内容）。",
+                    "Listens for global hold-and-release triggers and directional swipes (100% local & offline; never logs keystrokes)."
+                ),
                 granted: permissionManager.hasInputMonitoring,
-                actionTitle: "授权输入监控"
+                actionTitle: L10n.t("授权输入监控", "Grant Input Monitoring")
             ) {
                 permissionManager.requestInputMonitoringPrompt()
             }
 
             permissionRow(
-                title: "辅助功能（Accessibility）",
-                detail: "用于无焦点向目标 App 注入模拟快捷键，以及读取当前选中文本（{selection}）。",
+                title: L10n.t("辅助功能（Accessibility）", "Accessibility"),
+                detail: L10n.t(
+                    "用于无焦点向目标 App 注入模拟快捷键，以及读取当前选中文本（{selection}）。",
+                    "Injects shortcuts without stealing focus, tiles windows, and reads selected text ({selection})."
+                ),
                 granted: permissionManager.hasAccessibility,
-                actionTitle: "授权辅助功能"
+                actionTitle: L10n.t("授权辅助功能", "Grant Accessibility")
             ) {
                 permissionManager.requestAccessibilityPrompt()
             }
 
             if permissionManager.isSecureInputEnabled {
                 Label(
-                    "检测到系统当前处于安全输入模式（Secure Input，例如密码框/密码管理器），此期间 macOS 会暂时屏蔽第三方全局键盘监听。",
+                    L10n.t(
+                        "检测到系统当前处于安全输入模式（Secure Input，例如密码框/密码管理器），此期间 macOS 会暂时屏蔽第三方全局键盘监听。",
+                        "macOS Secure Input is currently active (e.g. a password field). Global keyboard listening is temporarily paused by macOS."
+                    ),
                     systemImage: "lock.shield"
                 )
                 .font(.caption)
@@ -54,11 +67,11 @@ struct OnboardingView: View {
             Spacer()
 
             HStack {
-                Button("预览 Liquid Glass 轮盘") {
+                Button(L10n.t("预览 Liquid Glass 轮盘", "Preview Liquid Glass Wheel")) {
                     onPreviewWheel()
                 }
                 Spacer()
-                Button("刷新权限状态") {
+                Button(L10n.t("刷新权限状态", "Refresh Status")) {
                     permissionManager.refresh()
                     if permissionManager.isFullyAuthorized {
                         onPermissionsReady()
@@ -102,7 +115,7 @@ struct OnboardingView: View {
             Spacer()
 
             if granted {
-                Text("已授权")
+                Text(L10n.t("已授权", "Granted"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.green)
                     .padding(.horizontal, 10)

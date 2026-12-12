@@ -976,4 +976,69 @@
 
     document.body.appendChild(stage);
   }
+
+  // --- Bilingual EN / 中文 Toggle for Global Visitors ---
+  const i18nDict = {
+    zh: {
+      watchFilm: '观看短片',
+      freeDownload: '免费下载',
+      heroKicker: '长按 0.5 秒唤起 · 支持 macOS 14+ & Windows 10/11 · 简体中文 / English',
+      heroTitle: '指尖所向，<br>一划即达',
+      heroLead: '专为 macOS 液态玻璃时代与 Windows 桌面打造的原生扇形效率轮盘。无需记忆复杂快捷键，单手划动即可展开三级同心弧带，完成应用切换、窗口分屏与办公批量处理。',
+      heroDownload: '下载 macOS / Windows 版',
+      heroWatch: '观看 38 秒宣传片',
+      dlTitle: '把顺手的工具，放在离指尖最近的地方',
+      dlSub: 'MIT 开源免费，原生无订阅、无需登录账号。同时支持 macOS（Swift 6）与 Windows（.NET 8 WPF），内置简体中文 / English 双语切换。',
+      dlMac: '下载 macOS Universal (.dmg)',
+      dlWin: '下载 Windows x64 绿色版 (.zip)',
+      dlGuide: 'macOS 首次放行命令',
+      dlDrawerHint: 'macOS 拖入「应用程序」后如提示“无法验证开发者”，在终端执行一行命令即可放行（Windows 解压后直接运行 PrismWheel.exe）',
+      copyCmd: '复制命令',
+      sysReq: '系统要求：macOS 14.0+ (Apple Silicon & Intel，macOS 26+ 原生液态玻璃) · Windows 10 / 11 (x64 绿色免安装)'
+    },
+    en: {
+      watchFilm: 'Watch Film',
+      freeDownload: 'Download Free',
+      heroKicker: 'Hold 0.5s to Bloom · macOS 14+ & Windows 10/11 · English / 简体中文',
+      heroTitle: 'Point. Flick.<br>Done.',
+      heroLead: 'A native Liquid Glass radial marking menu for macOS and Windows. Forget tangled hotkeys — flick across 3 concentric rings to switch apps, snap windows, clean text, and automate workflows.',
+      heroDownload: 'Download macOS / Windows',
+      heroWatch: 'Watch 38s Launch Film',
+      dlTitle: 'Keep every workflow a flick away',
+      dlSub: 'Open-source (MIT), zero subscription, 100% offline. Built natively with Swift 6 for macOS and .NET 8 WPF for Windows, with instant English / Chinese switching.',
+      dlMac: 'Download macOS Universal (.dmg)',
+      dlWin: 'Download Windows x64 Portable (.zip)',
+      dlGuide: 'macOS Gatekeeper Fix',
+      dlDrawerHint: 'If macOS warns about an unverified developer after dragging to Applications, run this once in Terminal (on Windows, simply unzip and run PrismWheel.exe):',
+      copyCmd: 'Copy Command',
+      sysReq: 'Requirements: macOS 14.0+ (Apple Silicon & Intel; Liquid Glass on macOS 26+) · Windows 10 / 11 (x64 Portable)'
+    }
+  };
+
+  let currentWebLang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  const langToggleBtn = document.getElementById('langToggleBtn');
+
+  function applyWebLang(lang) {
+    currentWebLang = lang;
+    const dict = i18nDict[lang] || i18nDict.zh;
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hans';
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key]) el.textContent = dict[key];
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-html');
+      if (dict[key]) el.innerHTML = dict[key];
+    });
+    if (langToggleBtn) {
+      langToggleBtn.textContent = lang === 'en' ? '简体中文' : 'English';
+    }
+  }
+
+  if (langToggleBtn) {
+    langToggleBtn.addEventListener('click', () => {
+      applyWebLang(currentWebLang === 'en' ? 'zh' : 'en');
+    });
+    applyWebLang(currentWebLang);
+  }
 })();

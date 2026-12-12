@@ -486,4 +486,25 @@ struct PrismWheelCoreTests {
         let report = CommunitySecurityScanner.scan(profile: shiyingPreset)
         #expect(!report.hasShellCommands)
     }
+
+    @Test("AppLanguage persists cleanly through JSON and switches L10n bilingual labels")
+    func appLanguageLocalizationWorks() throws {
+        let previous = L10n.current
+        defer { L10n.current = previous }
+
+        var config = WheelConfiguration.starterDefault()
+        config.language = .en
+        let store = ProfileStore()
+        let data = try store.encodeConfiguration(config)
+        let decoded = try store.decodeConfiguration(from: data)
+        #expect(decoded.language == .en)
+
+        L10n.current = .en
+        #expect(L10n.isEnglish)
+        #expect(WindowActionKind.leftHalf.displayName == "Snap Window Left Half")
+
+        L10n.current = .zhHans
+        #expect(!L10n.isEnglish)
+        #expect(WindowActionKind.leftHalf.displayName == "窗口靠左半屏")
+    }
 }

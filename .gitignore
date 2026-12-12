@@ -14,6 +14,11 @@ dist/
 xcuserdata/
 DerivedData/
 
+# .NET / Windows build outputs
+windows/**/bin/
+windows/**/obj/
+*.user
+
 # Local promo video & scratch assets (not part of the Swift app or GitHub Pages site)
 web/happywan_refs/
 promo_video/

@@ -4,25 +4,42 @@ public struct WheelConfiguration: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 3
 
     public var schemaVersion: Int
+    public var language: AppLanguage
     public var trigger: TriggerConfig
     public var appearance: AppearanceConfig
     public var profiles: [WheelProfile]
 
     public init(
         schemaVersion: Int = Self.currentSchemaVersion,
+        language: AppLanguage = .system,
         trigger: TriggerConfig = .default,
         appearance: AppearanceConfig = .default,
         profiles: [WheelProfile] = [.starterGlobalProfile()]
     ) {
         self.schemaVersion = schemaVersion
+        self.language = language
         self.trigger = trigger
         self.appearance = appearance
         self.profiles = profiles
     }
 
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion, language, trigger, appearance, profiles
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
+        self.language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+        self.trigger = try c.decodeIfPresent(TriggerConfig.self, forKey: .trigger) ?? .default
+        self.appearance = try c.decodeIfPresent(AppearanceConfig.self, forKey: .appearance) ?? .default
+        self.profiles = try c.decodeIfPresent([WheelProfile].self, forKey: .profiles) ?? [.starterGlobalProfile()]
+    }
+
     public static func starterDefault() -> WheelConfiguration {
         WheelConfiguration(
             schemaVersion: currentSchemaVersion,
+            language: .system,
             trigger: .default,
             appearance: .default,
             profiles: [
@@ -51,9 +68,9 @@ public enum TrackpadTriggerKind: String, Codable, CaseIterable, Equatable, Senda
 
     public var displayName: String {
         switch self {
-        case .forceTouch: return "Force Touch 用力按压触控板（推荐）"
-        case .modifierClick: return "修饰键 + 触控板点按（零冲突）"
-        case .threeFingerTap: return "三指轻拍触控板（单手盲操）"
+        case .forceTouch: return L10n.t("Force Touch 用力按压触控板（推荐）", "Force Touch Press (Recommended)")
+        case .modifierClick: return L10n.t("修饰键 + 触控板点按（零冲突）", "Modifier + Trackpad Click")
+        case .threeFingerTap: return L10n.t("三指轻拍触控板（单手盲操）", "Three-Finger Trackpad Tap")
         }
     }
 }
@@ -65,9 +82,9 @@ public enum MouseTriggerButton: Int, Codable, CaseIterable, Equatable, Sendable 
 
     public var displayName: String {
         switch self {
-        case .middle: return "鼠标中键（滚轮按下）"
-        case .sideBack: return "鼠标侧键 1（后退键）"
-        case .sideForward: return "鼠标侧键 2（前进键）"
+        case .middle: return L10n.t("鼠标中键（滚轮按下）", "Middle Mouse Button (Wheel Click)")
+        case .sideBack: return L10n.t("鼠标侧键 1（后退键）", "Mouse Side Button 1 (Back)")
+        case .sideForward: return L10n.t("鼠标侧键 2（前进键）", "Mouse Side Button 2 (Forward)")
         }
     }
 }
@@ -476,11 +493,11 @@ public enum TextTransformRule: String, Codable, CaseIterable, Equatable, Sendabl
 
     public var displayName: String {
         switch self {
-        case .cleanPDFLineBreaks: return "清理 PDF 多余换行与空格"
-        case .collapseWhitespace: return "折叠多余空白"
-        case .normalizePunctuation: return "规范中英文标点与间距"
-        case .plainTextTrim: return "去除首尾空白转纯文本"
-        case .markdownQuote: return "格式化为 Markdown 引用"
+        case .cleanPDFLineBreaks: return L10n.t("清理 PDF 多余换行与空格", "Clean PDF Line Breaks & Spaces")
+        case .collapseWhitespace: return L10n.t("折叠多余空白", "Collapse Extra Whitespace")
+        case .normalizePunctuation: return L10n.t("规范中英文标点与间距", "Normalize CJK/Latin Spacing & Punctuation")
+        case .plainTextTrim: return L10n.t("去除首尾空白转纯文本", "Trim Whitespace as Plain Text")
+        case .markdownQuote: return L10n.t("格式化为 Markdown 引用", "Format as Markdown Blockquote")
         }
     }
 }
@@ -494,11 +511,11 @@ public enum WindowActionKind: String, Codable, CaseIterable, Equatable, Sendable
 
     public var displayName: String {
         switch self {
-        case .leftHalf: return "窗口靠左半屏"
-        case .rightHalf: return "窗口靠右半屏"
-        case .maximize: return "窗口铺满当前屏幕"
-        case .center80: return "窗口居中 (80%)"
-        case .nextDisplay: return "移动到下一显示器"
+        case .leftHalf: return L10n.t("窗口靠左半屏", "Snap Window Left Half")
+        case .rightHalf: return L10n.t("窗口靠右半屏", "Snap Window Right Half")
+        case .maximize: return L10n.t("窗口铺满当前屏幕", "Maximize Window")
+        case .center80: return L10n.t("窗口居中 (80%)", "Center Window (80%)")
+        case .nextDisplay: return L10n.t("移动到下一显示器", "Move to Next Display")
         }
     }
 }
@@ -512,11 +529,11 @@ public enum SystemActionKind: String, Codable, CaseIterable, Equatable, Sendable
 
     public var displayName: String {
         switch self {
-        case .colorSamplerHex: return "屏幕放大镜取色 (复制 #HEX)"
-        case .screenshotToClipboard: return "区域截图到剪贴板"
-        case .screenshotToDesktop: return "区域截图保存到桌面"
-        case .toggleAppearance: return "切换系统深色/浅色外观"
-        case .toggleMute: return "一键静音 / 取消静音"
+        case .colorSamplerHex: return L10n.t("屏幕放大镜取色 (复制 #HEX)", "Screen Color Sampler (Copy #HEX)")
+        case .screenshotToClipboard: return L10n.t("区域截图到剪贴板", "Area Screenshot to Clipboard")
+        case .screenshotToDesktop: return L10n.t("区域截图保存到桌面", "Area Screenshot to Desktop")
+        case .toggleAppearance: return L10n.t("切换系统深色/浅色外观", "Toggle Dark / Light Mode")
+        case .toggleMute: return L10n.t("一键静音 / 取消静音", "Toggle System Mute")
         }
     }
 }
@@ -548,10 +565,10 @@ public enum ImageOutputFormat: String, Codable, CaseIterable, Equatable, Sendabl
 
     public var displayName: String {
         switch self {
-        case .jpeg: return "JPG（体积小通用）"
-        case .png: return "PNG（无损透明）"
-        case .webp: return "WebP（网页高压缩）"
-        case .heic: return "HEIC（苹果高效率）"
+        case .jpeg: return L10n.t("JPG（体积小通用）", "JPG (Compact & Universal)")
+        case .png: return L10n.t("PNG（无损透明）", "PNG (Lossless Alpha)")
+        case .webp: return L10n.t("WebP（网页高压缩）", "WebP (Web Optimized)")
+        case .heic: return L10n.t("HEIC（苹果高效率）", "HEIC (High Efficiency)")
         }
     }
 }
@@ -651,18 +668,18 @@ public enum OfficeActionKind: Codable, Equatable, Sendable {
     public var displayName: String {
         switch self {
         case .convertImages(let fmt, let maxW):
-            if let maxW { return "图片转 \(fmt.rawValue.uppercased()) (宽≤\(maxW))" }
-            return "图片批量转 \(fmt.rawValue.uppercased())"
-        case .batchUnzip: return "批量解压到独立目录"
-        case .compressToZip: return "打包选中文件为 ZIP"
-        case .wordToPDF: return "Word 文档导出 PDF"
-        case .formatDocx(let spec): return "Word 自动排版（\(spec.bodyFont)）"
-        case .mergePDFsAndImages: return "多图 / PDF 一键合订"
-        case .compressPDF: return "PDF 轻量瘦身压缩"
-        case .screenshotOCR: return "离线截图 OCR 识字"
-        case .batchPrefixDate: return "批量添加日期前缀"
-        case .archiveToDatedFolder: return "一键归档到今日文件夹"
-        case .copySelectedPaths: return "复制选中文件路径清单"
+            if let maxW { return L10n.t("图片转 \(fmt.rawValue.uppercased()) (宽≤\(maxW))", "Convert Images to \(fmt.rawValue.uppercased()) (w≤\(maxW))") }
+            return L10n.t("图片批量转 \(fmt.rawValue.uppercased())", "Batch Convert Images to \(fmt.rawValue.uppercased())")
+        case .batchUnzip: return L10n.t("批量解压到独立目录", "Batch Unzip into Subfolders")
+        case .compressToZip: return L10n.t("打包选中文件为 ZIP", "Compress Selection to ZIP")
+        case .wordToPDF: return L10n.t("Word 文档导出 PDF", "Export Word to PDF")
+        case .formatDocx(let spec): return L10n.t("Word 自动排版（\(spec.bodyFont)）", "Auto-Format Word (\(spec.bodyFont))")
+        case .mergePDFsAndImages: return L10n.t("多图 / PDF 一键合订", "Merge Images / PDFs")
+        case .compressPDF: return L10n.t("PDF 轻量瘦身压缩", "Compress PDF Size")
+        case .screenshotOCR: return L10n.t("离线截图 OCR 识字", "Offline Screenshot OCR")
+        case .batchPrefixDate: return L10n.t("批量添加日期前缀", "Batch Prefix Date to Filenames")
+        case .archiveToDatedFolder: return L10n.t("一键归档到今日文件夹", "Archive into Today's Folder")
+        case .copySelectedPaths: return L10n.t("复制选中文件路径清单", "Copy Selected File Paths")
         }
     }
 }
@@ -682,29 +699,29 @@ public enum ShiYingActionKind: String, Codable, Equatable, Sendable, CaseIterabl
 
     public var displayName: String {
         switch self {
-        case .saveToSheying: return "保存到捨影（公众号 / 飞书卡片）"
-        case .saveArticleWithImages: return "一键收藏当前图文（公众号 / 小红书 → Eagle）"
-        case .collectImages: return "批量保存图片（预览与筛选）"
-        case .capturePagePDF: return "整页图文 PDF（文字可选 → Eagle）"
-        case .captureArea: return "区域截图（→ Eagle）"
-        case .captureVisible: return "可视区域截图（→ Eagle）"
-        case .captureFullPage: return "整页长截图（→ Eagle）"
-        case .saveBookmark: return "保存网页链接（网址与预览 → Eagle）"
-        case .openExtensionPopup: return "打开拾影面板（视频识别与队列）"
+        case .saveToSheying: return L10n.t("保存到捨影（公众号 / 飞书卡片）", "Save to Sheying (Article / Feishu Card)")
+        case .saveArticleWithImages: return L10n.t("一键收藏当前图文（公众号 / 小红书 → Eagle）", "Save Article & Images (→ Eagle)")
+        case .collectImages: return L10n.t("批量保存图片（预览与筛选）", "Batch Collect Images")
+        case .capturePagePDF: return L10n.t("整页图文 PDF（文字可选 → Eagle）", "Full-Page Selectable PDF (→ Eagle)")
+        case .captureArea: return L10n.t("区域截图（→ Eagle）", "Area Screenshot (→ Eagle)")
+        case .captureVisible: return L10n.t("可视区域截图（→ Eagle）", "Visible Area Capture (→ Eagle)")
+        case .captureFullPage: return L10n.t("整页长截图（→ Eagle）", "Full-Page Screenshot (→ Eagle)")
+        case .saveBookmark: return L10n.t("保存网页链接（网址与预览 → Eagle）", "Save Web Bookmark (→ Eagle)")
+        case .openExtensionPopup: return L10n.t("打开拾影面板（视频识别与队列）", "Open ShiYing Panel (Video & Queue)")
         }
     }
 
     public var shortBadge: String {
         switch self {
-        case .saveToSheying: return "存捨影"
-        case .saveArticleWithImages: return "收图文"
-        case .collectImages: return "批量图"
-        case .capturePagePDF: return "图文PDF"
-        case .captureArea: return "区域图"
-        case .captureVisible: return "可视屏"
-        case .captureFullPage: return "整页图"
-        case .saveBookmark: return "存链接"
-        case .openExtensionPopup: return "拾影面板"
+        case .saveToSheying: return L10n.t("存捨影", "Sheying")
+        case .saveArticleWithImages: return L10n.t("收图文", "Article")
+        case .collectImages: return L10n.t("批量图", "Images")
+        case .capturePagePDF: return L10n.t("图文PDF", "PDF")
+        case .captureArea: return L10n.t("区域图", "Area")
+        case .captureVisible: return L10n.t("可视屏", "Visible")
+        case .captureFullPage: return L10n.t("整页图", "Full")
+        case .saveBookmark: return L10n.t("存链接", "Link")
+        case .openExtensionPopup: return L10n.t("拾影面板", "Panel")
         }
     }
 
@@ -744,23 +761,23 @@ public enum ActionPayload: Codable, Equatable, Sendable {
 
     public var kindLabel: String {
         switch self {
-        case .hotkey: return "模拟快捷键"
-        case .launchOrToggleApp: return "启动/切换应用"
-        case .openPath: return "打开文件/文件夹"
-        case .openURL: return "打开网址"
-        case .pasteSnippet: return "插入文本片段"
-        case .transformClipboard: return "剪贴板文本清洗"
-        case .windowAction: return "窗口快速分屏"
-        case .systemAction: return "系统效率工具"
-        case .officeAction: return "办公文档自动化"
-        case .shiyingAction: return "拾影 · 网页采集插件"
-        case .runAppleShortcut: return "运行 Apple 快捷指令"
-        case .runShellCommand: return "运行 Shell 命令"
-        case .appMenuCommand: return "直达 App 菜单命令"
-        case .macro: return "多步工作区连招 (Macro)"
-        case .recentFilesGroup: return "动态分组：最近文件"
-        case .clipboardHistoryGroup: return "动态分组：最近复制"
-        case .submenu: return "多级分组弧带"
+        case .hotkey: return L10n.t("模拟快捷键", "Keyboard Shortcut")
+        case .launchOrToggleApp: return L10n.t("启动/切换应用", "Launch / Switch App")
+        case .openPath: return L10n.t("打开文件/文件夹", "Open File / Folder")
+        case .openURL: return L10n.t("打开网址", "Open URL")
+        case .pasteSnippet: return L10n.t("插入文本片段", "Paste Text Snippet")
+        case .transformClipboard: return L10n.t("剪贴板文本清洗", "Clean Clipboard Text")
+        case .windowAction: return L10n.t("窗口快速分屏", "Window Tiling")
+        case .systemAction: return L10n.t("系统效率工具", "System Utility")
+        case .officeAction: return L10n.t("办公文档自动化", "Office & Document Automation")
+        case .shiyingAction: return L10n.t("拾影 · 网页采集插件", "ShiYing Web Collector Plugin")
+        case .runAppleShortcut: return L10n.t("运行 Apple 快捷指令", "Run Apple Shortcut")
+        case .runShellCommand: return L10n.t("运行 Shell 命令", "Run Shell Command")
+        case .appMenuCommand: return L10n.t("直达 App 菜单命令", "App Menu Command")
+        case .macro: return L10n.t("多步工作区连招 (Macro)", "Multi-Step Macro")
+        case .recentFilesGroup: return L10n.t("动态分组：最近文件", "Dynamic Group: Recent Files")
+        case .clipboardHistoryGroup: return L10n.t("动态分组：最近复制", "Dynamic Group: Clipboard History")
+        case .submenu: return L10n.t("多级分组弧带", "Nested Submenu Arc")
         }
     }
 }

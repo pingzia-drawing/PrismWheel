@@ -1,0 +1,197 @@
+<Window x:Class="PrismWheel.App.Editor.EditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PrismWheel"
+        Width="1040"
+        Height="680"
+        MinWidth="900"
+        MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="#F6F8FC">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Toolbar -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="16,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="AppTitleText" Text="PrismWheel" FontSize="17" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" />
+                    <Border Background="#EFF6FF" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TriggerSummaryBadge" FontSize="11.5" FontWeight="SemiBold" Foreground="#0A84FF" />
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="LanguageLabel" Text="语言:" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0" FontSize="12" />
+                    <ComboBox x:Name="LanguageCombo" Width="125" Height="30" SelectionChanged="LanguageCombo_SelectionChanged" Margin="0,0,10,0" />
+                    <Button x:Name="ExportJsonBtn" Content="导出 JSON" Height="30" Padding="12,0" Margin="0,0,8,0" Click="ExportJsonBtn_Click" />
+                    <Button x:Name="ImportJsonBtn" Content="导入 JSON" Height="30" Padding="12,0" Margin="0,0,8,0" Click="ImportJsonBtn_Click" />
+                    <Button x:Name="PreviewWheelBtn" Content="实时预览轮盘" Height="30" Padding="14,0" Background="#0A84FF" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Click="PreviewWheelBtn_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Tabs -->
+        <TabControl x:Name="MainTabs" Grid.Row="1" Margin="12" Background="White" BorderBrush="#E2E8F0">
+            <!-- Tab 1: Wheels & Slices -->
+            <TabItem x:Name="TabWheelsHeader" Header="轮盘编排">
+                <Grid Margin="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Column 1: Profiles -->
+                    <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <TextBlock x:Name="ProfilesHeaderText" Text="场景轮盘" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="AddProfileBtn" Content="+" Width="26" Height="24" Click="AddProfileBtn_Click" />
+                                <Button x:Name="DeleteProfileBtn" Content="-" Width="26" Height="24" Margin="4,0,0,0" Click="DeleteProfileBtn_Click" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border DockPanel.Dock="Bottom" Background="#F8FAFC" CornerRadius="6" Padding="8" Margin="0,8,0,0" BorderBrush="#E2E8F0" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock x:Name="ProfileNameLabel" Text="轮盘名称" FontSize="11.5" Foreground="#475569" />
+                                <TextBox x:Name="ProfileNameBox" Height="26" Margin="0,3,0,6" TextChanged="ProfileMeta_Changed" />
+                                <TextBlock x:Name="TargetProcessesLabel" Text="绑定进程名（逗号分隔，如 chrome, Code）" FontSize="11" Foreground="#475569" TextWrapping="Wrap" />
+                                <TextBox x:Name="TargetProcessesBox" Height="26" Margin="0,3,0,0" TextChanged="ProfileMeta_Changed" />
+                            </StackPanel>
+                        </Border>
+
+                        <ListBox x:Name="ProfileListBox" DisplayMemberPath="Name" SelectionChanged="ProfileListBox_SelectionChanged" BorderBrush="#CBD5E1" />
+                    </DockPanel>
+
+                    <!-- Column 2: Slices -->
+                    <DockPanel Grid.Column="1" Margin="0,0,12,0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <TextBlock x:Name="SlicesHeaderText" Text="一级扇区" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="AddSliceBtn" Content="+" Width="26" Height="24" Click="AddSliceBtn_Click" />
+                                <Button x:Name="RemoveSliceBtn" Content="-" Width="26" Height="24" Margin="4,0,0,0" Click="RemoveSliceBtn_Click" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <ListBox x:Name="SliceListBox" SelectionChanged="SliceListBox_SelectionChanged" BorderBrush="#CBD5E1">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="2">
+                                        <TextBlock Text="{Binding IconGlyph}" Width="24" TextAlignment="Center" FontSize="14" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="Medium" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <!-- Column 3: Slice Inspector -->
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+                            <StackPanel x:Name="InspectorPanel">
+                                <TextBlock x:Name="InspectorTitleText" Text="扇区属性设置" FontSize="15" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,12" />
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock x:Name="SliceNameLabel" Text="扇区名称" FontSize="12" Foreground="#475569" />
+                                        <TextBox x:Name="SliceTitleBox" Height="28" Margin="0,4,0,0" TextChanged="SliceText_Changed" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock x:Name="SliceIconLabel" Text="图标 / Emoji" FontSize="12" Foreground="#475569" />
+                                        <TextBox x:Name="SliceIconBox" Height="28" Margin="0,4,0,0" TextChanged="SliceText_Changed" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock x:Name="SliceColorLabel" Text="高亮色 HEX" FontSize="12" Foreground="#475569" />
+                                        <TextBox x:Name="SliceColorBox" Height="28" Margin="0,4,0,0" TextChanged="SliceText_Changed" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock x:Name="ActionKindLabel" Text="动作类型" FontSize="12" Foreground="#475569" />
+                                <ComboBox x:Name="ActionKindCombo" Height="30" Margin="0,4,0,12" SelectionChanged="ActionKindCombo_SelectionChanged" />
+
+                                <StackPanel x:Name="PayloadSection" Margin="0,0,0,12">
+                                    <TextBlock x:Name="PayloadLabel" Text="参数内容" FontSize="12" Foreground="#475569" />
+                                    <TextBox x:Name="PayloadBox" MinHeight="32" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,4,0,0" TextChanged="SliceText_Changed" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="WindowTileSection" Visibility="Collapsed" Margin="0,0,0,12">
+                                    <TextBlock x:Name="WindowTileLabel" Text="分屏布局" FontSize="12" Foreground="#475569" />
+                                    <ComboBox x:Name="WindowTileCombo" Height="30" Margin="0,4,0,0" SelectionChanged="SliceCombo_Changed" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="TextRuleSection" Visibility="Collapsed" Margin="0,0,0,12">
+                                    <TextBlock x:Name="TextRuleLabel" Text="文本清洗规则" FontSize="12" Foreground="#475569" />
+                                    <ComboBox x:Name="TextRuleCombo" Height="30" Margin="0,4,0,0" SelectionChanged="SliceCombo_Changed" />
+                                </StackPanel>
+
+                                <CheckBox x:Name="RestoreClipboardCheck" Content="粘贴片段后自动恢复原剪贴板" Visibility="Collapsed" Margin="0,0,0,12" Checked="SliceField_Changed" Unchecked="SliceField_Changed" />
+
+                                <StackPanel x:Name="SubmenuNotePanel" Visibility="Collapsed" Margin="0,4,0,0">
+                                    <TextBlock x:Name="SubmenuHintText" Foreground="#475569" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <TextBlock x:Name="SaveStatusText" Foreground="#16A34A" FontSize="12" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: Trigger & Appearance -->
+            <TabItem x:Name="TabSettingsHeader" Header="触发与外观设置">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20" MaxWidth="680" HorizontalAlignment="Left">
+                        <TextBlock x:Name="KeyboardGroupHeader" Text="键盘触发设置" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
+                        <CheckBox x:Name="EnableKeyboardCheck" Content="开启长按修饰键呼出（不影响 Alt+Tab / Ctrl+C 等常规组合键）" Margin="0,0,0,8" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock x:Name="HoldKeyLabel" Text="长按修饰键:" Width="130" VerticalAlignment="Center" />
+                            <ComboBox x:Name="HoldModifierCombo" Width="180" Height="28" SelectionChanged="SettingsCombo_Changed" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <TextBlock x:Name="HoldDurationLabel" Text="长按时长 (ms):" Width="130" VerticalAlignment="Center" />
+                            <Slider x:Name="HoldDurationSlider" Minimum="200" Maximum="1200" TickFrequency="50" IsSnapToTickEnabled="True" Width="220" ValueChanged="SettingsSlider_Changed" />
+                            <TextBlock x:Name="HoldDurationValueText" Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="MouseGroupHeader" Text="鼠标触发与交互模式" FontSize="15" FontWeight="Bold" Margin="0,8,0,8" />
+                        <CheckBox x:Name="EnableMouseCheck" Content="开启鼠标按键零延迟呼出" Margin="0,0,0,8" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock x:Name="MouseButtonLabel" Text="鼠标触发按键:" Width="130" VerticalAlignment="Center" />
+                            <ComboBox x:Name="MouseButtonCombo" Width="220" Height="28" SelectionChanged="SettingsCombo_Changed" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <TextBlock x:Name="TriggerModeLabel" Text="交互模式:" Width="130" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TriggerModeCombo" Width="320" Height="28" SelectionChanged="SettingsCombo_Changed" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="AppearanceGroupHeader" Text="玻璃外观与开机自启" FontSize="15" FontWeight="Bold" Margin="0,8,0,8" />
+                        <CheckBox x:Name="DarkGlassCheck" Content="深色毛玻璃主题（Dark Glass）" Margin="0,0,0,8" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                        <CheckBox x:Name="ShowLabelsCheck" Content="在扇区中显示文字标签" Margin="0,0,0,8" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                        <CheckBox x:Name="StartupCheck" Content="随 Windows 登录自动启动 PrismWheel" Margin="0,0,0,14" Checked="StartupCheck_Changed" Unchecked="StartupCheck_Changed" />
+
+                        <Button x:Name="ResetDefaultsBtn" Content="恢复出厂默认配置" Width="180" Height="32" HorizontalAlignment="Left" Click="ResetDefaultsBtn_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

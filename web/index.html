@@ -25,9 +25,10 @@
       </nav>
 
       <div class="header-actions">
+        <button class="text-link-btn" type="button" id="langToggleBtn" aria-label="Switch Language">EN / 中文</button>
         <a class="text-link-btn" href="https://github.com/pingzia-drawing/PrismWheel" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <button class="text-link-btn" type="button" data-open-video>观看短片</button>
-        <a class="btn btn-primary btn-sm" href="#download">免费下载</a>
+        <button class="text-link-btn" type="button" data-open-video data-i18n="watchFilm">观看短片</button>
+        <a class="btn btn-primary btn-sm" href="#download" data-i18n="freeDownload">免费下载</a>
       </div>
 
       <button class="mobile-menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" id="mobileMenuBtn">
@@ -54,14 +55,14 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="hero-kicker">
-            <kbd class="keycap">⌘</kbd>
-            <span>长按 0.5 秒唤起 · 支持 macOS 14+（macOS 26+ 原生 Liquid Glass）</span>
+            <kbd class="keycap">⌘ / Alt</kbd>
+            <span data-i18n="heroKicker">长按 0.5 秒唤起 · 支持 macOS 14+ &amp; Windows 10/11 · 简体中文 / English</span>
           </div>
 
-          <h1 class="hero-title">指尖所向，<br>一划即达</h1>
+          <h1 class="hero-title" data-i18n-html="heroTitle">指尖所向，<br>一划即达</h1>
 
-          <p class="hero-lead">
-            专为 macOS 液态玻璃时代打造的原生扇形效率轮盘。无需记忆复杂快捷键，单手划动即可展开三级同心弧带，完成应用切换、窗口分屏与办公批量处理。
+          <p class="hero-lead" data-i18n="heroLead">
+            专为 macOS 液态玻璃时代与 Windows 桌面打造的原生扇形效率轮盘。无需记忆复杂快捷键，单手划动即可展开三级同心弧带，完成应用切换、窗口分屏与办公批量处理。
           </p>
 
           <div class="hero-cta-row">
@@ -69,14 +70,14 @@
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 2.5v8M4.75 7.5 8 10.75 11.25 7.5M2.75 13h10.5"/>
               </svg>
-              <span>下载 macOS 原生版</span>
+              <span data-i18n="heroDownload">下载 macOS / Windows 版</span>
             </a>
             <button class="btn btn-secondary" type="button" data-open-video>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="8" cy="8" r="6"/>
                 <path d="M6.75 5.6 10.5 8l-3.75 2.4V5.6Z" fill="currentColor" stroke="none"/>
               </svg>
-              <span>观看 38 秒宣传片</span>
+              <span data-i18n="heroWatch">观看 38 秒宣传片</span>
             </button>
           </div>
 
@@ -497,27 +498,27 @@
     <section class="section download-section" id="download">
       <div class="container download-inner">
         <img class="download-icon" src="assets/app-icon.png" alt="PrismWheel 应用图标" width="84" height="84">
-        <h2 class="download-title">把顺手的工具，放在离指尖最近的地方</h2>
-        <p class="download-sub">
-          独立分发原生应用，无需订阅，无需登录账号。下载安装后在系统设置授予辅助功能与输入监控即可使用。
+        <h2 class="download-title" data-i18n="dlTitle">把顺手的工具，放在离指尖最近的地方</h2>
+        <p class="download-sub" data-i18n="dlSub">
+          MIT 开源免费，原生无订阅、无需登录账号。同时支持 macOS（Swift 6）与 Windows（.NET 8 WPF），内置简体中文 / English 双语切换。
         </p>
 
         <div class="download-actions">
-          <a class="btn btn-primary btn-lg" href="https://github.com/pingzia-drawing/PrismWheel/releases/latest">下载 macOS Universal 版（.dmg）</a>
-          <button class="btn btn-secondary btn-lg" type="button" id="installGuideBtn">首次打开放行命令</button>
-          <a class="btn btn-secondary btn-lg" href="https://github.com/pingzia-drawing/PrismWheel" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
+          <a class="btn btn-primary btn-lg" href="https://github.com/pingzia-drawing/PrismWheel/releases/latest" data-i18n="dlMac">下载 macOS Universal (.dmg)</a>
+          <a class="btn btn-primary btn-lg" href="https://github.com/pingzia-drawing/PrismWheel/releases/latest" data-i18n="dlWin">下载 Windows x64 绿色版 (.zip)</a>
+          <button class="btn btn-secondary btn-lg" type="button" id="installGuideBtn" data-i18n="dlGuide">macOS 首次放行命令</button>
         </div>
 
         <div class="install-drawer" id="installDrawer" hidden>
           <div class="install-drawer-head">
-            <span>拖入「应用程序」后，如首次打开提示“无法验证开发者”，在终端执行一行命令放行即可</span>
-            <button class="copy-cmd-btn" type="button" id="copyInstallCmd">复制命令</button>
+            <span data-i18n="dlDrawerHint">macOS 拖入「应用程序」后如提示“无法验证开发者”，在终端执行一行命令即可放行（Windows 解压后直接运行 PrismWheel.exe）</span>
+            <button class="copy-cmd-btn" type="button" id="copyInstallCmd" data-i18n="copyCmd">复制命令</button>
           </div>
           <pre class="install-code" id="installCode">xattr -cr /Applications/PrismWheel.app
 open /Applications/PrismWheel.app</pre>
         </div>
 
-        <p class="system-req">系统要求：macOS 14.0 (Sonoma) 及以上 · Universal 原生支持 Apple Silicon (M1–M4) 与 Intel Mac · 安装包仅 ~3 MB</p>
+        <p class="system-req" data-i18n="sysReq">系统要求：macOS 14.0+ (Apple Silicon &amp; Intel，macOS 26+ 原生液态玻璃) · Windows 10 / 11 (x64 绿色免安装)</p>
       </div>
     </section>
   </main>

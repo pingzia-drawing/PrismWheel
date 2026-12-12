@@ -8,10 +8,18 @@ import UniformTypeIdentifiers
 @Observable
 final class EditorViewModel {
     enum EditorTab: String, CaseIterable, Identifiable {
-        case wheels = "轮盘编排"
-        case trigger = "触发与玻璃外观"
-        case diagnostics = "权限与诊断"
+        case wheels
+        case trigger
+        case diagnostics
         var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .wheels: return L10n.t("轮盘编排", "Wheels")
+            case .trigger: return L10n.t("触发与外观", "Trigger & Glass")
+            case .diagnostics: return L10n.t("权限与诊断", "Diagnostics")
+            }
+        }
     }
 
     var configuration: WheelConfiguration
@@ -83,7 +91,7 @@ final class EditorViewModel {
         selectedProfileID = previous.selectedProfileID
         editingSubmenuPath = previous.editingSubmenuPath
         selectedItemID = previous.selectedItemID
-        statusMessage = "已撤销上一步操作 (⌘Z)"
+        statusMessage = L10n.t("已撤销上一步操作 (⌘Z)", "Undid last change (⌘Z)")
         return true
     }
 
@@ -101,7 +109,7 @@ final class EditorViewModel {
         selectedProfileID = next.selectedProfileID
         editingSubmenuPath = next.editingSubmenuPath
         selectedItemID = next.selectedItemID
-        statusMessage = "已重做操作 (⇧⌘Z)"
+        statusMessage = L10n.t("已重做操作 (⇧⌘Z)", "Redid change (⇧⌘Z)")
         return true
     }
 }
@@ -115,12 +123,14 @@ struct EditorWindowView: View {
     let onOpenOnboarding: () -> Void
 
     var body: some View {
+        // Touch language so SwiftUI immediately re-renders all L10n strings when toggled
+        let _ = vm.configuration.language
         VStack(spacing: 0) {
             // Top bar
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Picker("", selection: $vm.selectedTab) {
                     ForEach(EditorViewModel.EditorTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
+                        Text(tab.title).tag(tab)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -138,7 +148,7 @@ struct EditorWindowView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .help("撤销上一步操作 (⌘Z)")
+                    .help(L10n.t("撤销上一步操作 (⌘Z)", "Undo (⌘Z)"))
                     .disabled(!vm.canUndo)
 
                     Button {
@@ -150,20 +160,43 @@ struct EditorWindowView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .help("重做操作 (⇧⌘Z)")
+                    .help(L10n.t("重做操作 (⇧⌘Z)", "Redo (⇧⌘Z)"))
                     .disabled(!vm.canRedo)
                 }
+
+                Menu {
+                    ForEach(AppLanguage.allCases, id: \.self) { lang in
+                        Button {
+                            L10n.current = lang
+                            vm.configuration.language = lang
+                            saveNow()
+                        } label: {
+                            if vm.configuration.language == lang {
+                                Label(lang.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(lang.displayName)
+                            }
+                        }
+                    }
+                } label: {
+                    Label(vm.configuration.language.shortLabel, systemImage: "globe")
+                        .font(.caption.weight(.medium))
+                }
+                .menuStyle(.borderedButton)
+                .controlSize(.small)
+                .fixedSize()
+                .help(L10n.t("切换界面语言（简体中文 / English）", "Switch UI Language (English / 简体中文)"))
 
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.green)
-                    Text(vm.statusMessage ?? "修改即时自动生效")
+                    Text(vm.statusMessage ?? L10n.t("修改即时自动生效", "Auto-saved"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                Button("实时预览轮盘") {
+                Button(L10n.t("实时预览轮盘", "Preview Wheel")) {
                     saveNow()
                     let activeProfile = currentProfileIndex.map { vm.configuration.profiles[$0] }
                     onPreviewWheel(activeProfile)
@@ -213,7 +246,7 @@ struct EditorWindowView: View {
             // Left: Profile sidebar with real App Icons
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("场景轮盘")
+                    Text(L10n.t("场景轮盘", "Profiles"))
                         .font(.headline)
                     Spacer()
                     addProfileMenuButton
@@ -239,18 +272,18 @@ struct EditorWindowView: View {
                     if let idx = currentProfileIndex {
                         let currentProfile = vm.configuration.profiles[idx]
                         Menu {
-                            Button("导出为模板文件 (.json)...") {
+                            Button(L10n.t("导出为模板文件 (.json)...", "Export Template (.json)...")) {
                                 exportSingleTemplate(profile: currentProfile)
                             }
-                            Button("复制社区投稿 JSON") {
+                            Button(L10n.t("复制社区投稿 JSON", "Copy Community JSON")) {
                                 copyCommunitySubmissionJSON(profile: currentProfile)
                             }
                             Divider()
-                            Button("复制一份当前轮盘") {
+                            Button(L10n.t("复制一份当前轮盘", "Duplicate Profile")) {
                                 duplicateProfile(currentProfile)
                             }
                         } label: {
-                            Label("分享 / 复制", systemImage: "square.and.arrow.up")
+                            Label(L10n.t("分享 / 复制", "Share / Copy"), systemImage: "square.and.arrow.up")
                                 .font(.caption)
                         }
                         .menuStyle(.borderlessButton)
@@ -302,7 +335,7 @@ struct EditorWindowView: View {
                         Button {
                             batchAddApps(profileIndex: profileIndex)
                         } label: {
-                            Label("批量选 App", systemImage: "square.grid.2x2.fill")
+                            Label(L10n.t("批量选 App", "Add Apps"), systemImage: "square.grid.2x2.fill")
                         }
                         .buttonStyle(.bordered)
                         .disabled(activeItems.count >= 12)
@@ -316,14 +349,20 @@ struct EditorWindowView: View {
                                     Button {
                                         enterSubmenu(parentItem: selectedItem)
                                     } label: {
-                                        Label("进入「\(selectedItem.title)」", systemImage: "arrow.right.circle.fill")
+                                        Label(L10n.t("进入「\(selectedItem.title)」", "Open \"\(selectedItem.title)\""), systemImage: "arrow.right.circle.fill")
                                     }
                                     .buttonStyle(.borderedProminent)
                                 } else {
                                     Button {
                                         convertSelectedToSubmenu(profileIndex: profileIndex, itemIndex: selIdx)
                                     } label: {
-                                        Label("为选中项建\(currentLevel == 1 ? "二级" : "三级")分组", systemImage: "folder.badge.plus")
+                                        Label(
+                                            L10n.t(
+                                                "为选中项建\(currentLevel == 1 ? "二级" : "三级")分组",
+                                                "Make Level-\(currentLevel + 1) Group"
+                                            ),
+                                            systemImage: "folder.badge.plus"
+                                        )
                                     }
                                     .buttonStyle(.bordered)
                                 }
@@ -333,7 +372,7 @@ struct EditorWindowView: View {
                         Button {
                             addSlice(profileIndex: profileIndex)
                         } label: {
-                            Label("添加扇区", systemImage: "plus.circle")
+                            Label(L10n.t("添加扇区", "Add Slice"), systemImage: "plus.circle")
                         }
                         .disabled(activeItems.count >= 12)
 
@@ -368,8 +407,14 @@ struct EditorWindowView: View {
 
                     Text(
                         currentLevel == 1
-                            ? "直接按住拖拽任意扇区到其他位置即可调换顺序；选中某扇区点「为选中项建二级分组」即可在它下面建子轮盘；双击带 ▸ 进入编辑。"
-                            : "第 \(currentLevel) 级弯月弧带：可直接拖拽扇区调序、点「批量选 App」多选加入，点中心圆返回上一级。"
+                            ? L10n.t(
+                                "直接按住拖拽任意扇区到其他位置即可调换顺序；选中某扇区点「为选中项建二级分组」即可在它下面建子轮盘；双击带 ▸ 进入编辑。",
+                                "Drag any slice to reorder; click \"Make Level-2 Group\" to create a submenu arc; double-click items with ▸ to enter."
+                            )
+                            : L10n.t(
+                                "第 \(currentLevel) 级弯月弧带：可直接拖拽扇区调序、点「批量选 App」多选加入，点中心圆返回上一级。",
+                                "Level-\(currentLevel) Arc: Drag slices to reorder, batch-add apps, or click the center hub to go back."
+                            )
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -416,7 +461,7 @@ struct EditorWindowView: View {
             Button {
                 navigateUpOneLevel(profileIndex: profileIndex)
             } label: {
-                Label("返回上一级", systemImage: "chevron.backward")
+                Label(L10n.t("返回上一级", "Back"), systemImage: "chevron.backward")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -451,7 +496,10 @@ struct EditorWindowView: View {
             Button(role: .destructive) {
                 deleteCurrentSubmenuGroup(profileIndex: profileIndex)
             } label: {
-                Label("删除整个第 \(vm.editingSubmenuPath.count + 1) 级分组", systemImage: "trash")
+                Label(
+                    L10n.t("删除整个第 \(vm.editingSubmenuPath.count + 1) 级分组", "Delete Level-\(vm.editingSubmenuPath.count + 1) Group"),
+                    systemImage: "trash"
+                )
             }
             .buttonStyle(.bordered)
             .tint(.red)
@@ -1667,13 +1715,13 @@ struct EditorWindowView: View {
         Form {
             // Card 1: Keyboard Trigger
             Section {
-                Toggle("开启键盘呼出", isOn: $vm.configuration.trigger.enableKeyboardTrigger)
+                Toggle(L10n.t("开启键盘呼出", "Enable Keyboard Trigger"), isOn: $vm.configuration.trigger.enableKeyboardTrigger)
 
                 if vm.configuration.trigger.enableKeyboardTrigger {
-                    Picker("键盘触发方式", selection: $vm.configuration.trigger.kind) {
-                        Text("单修饰键长按（推荐：长按 ⌘ 0.5 秒）").tag(TriggerKind.longPressModifier)
-                        Text("快速双击修饰键（如双击 ⌥ 立即弹出）").tag(TriggerKind.doubleTapModifier)
-                        Text("组合快捷键（修饰键 + 主键）").tag(TriggerKind.hotkeyCombo)
+                    Picker(L10n.t("键盘触发方式", "Keyboard Trigger Style"), selection: $vm.configuration.trigger.kind) {
+                        Text(L10n.t("单修饰键长按（推荐：长按 ⌘ 0.5 秒）", "Hold Single Modifier (Recommended: Hold ⌘ 0.5s)")).tag(TriggerKind.longPressModifier)
+                        Text(L10n.t("快速双击修饰键（如双击 ⌥ 立即弹出）", "Double-Tap Modifier (e.g. Double-Tap ⌥)")).tag(TriggerKind.doubleTapModifier)
+                        Text(L10n.t("组合快捷键（修饰键 + 主键）", "Key Combination (Modifier + Key)")).tag(TriggerKind.hotkeyCombo)
                     }
 
                     if vm.configuration.trigger.kind == .longPressModifier {
@@ -1685,26 +1733,32 @@ struct EditorWindowView: View {
                             in: 200...1500,
                             step: 100
                         ) {
-                            Text(String(format: "长按时长：%.1f 秒", Double(vm.configuration.trigger.holdDurationMs) / 1000.0))
+                            Text(String(format: L10n.t("长按时长：%.1f 秒", "Hold Duration: %.1fs"), Double(vm.configuration.trigger.holdDurationMs) / 1000.0))
                         }
 
                         modifierKeycapsRow(
-                            title: "目标修饰键",
+                            title: L10n.t("目标修饰键", "Modifier Key"),
                             mask: $vm.configuration.trigger.modifiers
                         )
 
-                        Text("仅在单独按住选中修饰键且未按其他键或点击鼠标时触发，不影响 ⌘C / ⌘V / ⌘Tab。")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        Text(L10n.t(
+                            "仅在单独按住选中修饰键且未按其他键或点击鼠标时触发，不影响 ⌘C / ⌘V / ⌘Tab。",
+                            "Triggers only when holding the modifier alone with no other keys or clicks; never interferes with ⌘C / ⌘V / ⌘Tab."
+                        ))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                     } else if vm.configuration.trigger.kind == .doubleTapModifier {
                         modifierKeycapsRow(
-                            title: "双击修饰键",
+                            title: L10n.t("双击修饰键", "Double-Tap Modifier"),
                             mask: $vm.configuration.trigger.modifiers
                         )
 
-                        Text("在 0.36 秒内连续轻拍两次选中修饰键即可立即弹出轮盘（弹出后保持打开，轻移光标点击触发）。")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        Text(L10n.t(
+                            "在 0.36 秒内连续轻拍两次选中修饰键即可立即弹出轮盘（弹出后保持打开，轻移光标点击触发）。",
+                            "Double-tap the selected modifier within 0.36s to toggle the wheel open, then click a slice."
+                        ))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                     } else {
                         HotkeyRecorderButton(
                             keyCode: vm.configuration.trigger.keyCode,
@@ -1717,16 +1771,16 @@ struct EditorWindowView: View {
                     }
 
                     if vm.configuration.trigger.kind != .doubleTapModifier {
-                        Picker("按住交互方式", selection: $vm.configuration.trigger.mode) {
-                            Text("按住唤起 → 划向扇区 → 松开即执行（盲操推荐）").tag(TriggerMode.holdAndRelease)
-                            Text("唤起后保持打开 → 移动光标点击执行（Tap-Click）").tag(TriggerMode.tapAndClick)
+                        Picker(L10n.t("按住交互方式", "Interaction Mode"), selection: $vm.configuration.trigger.mode) {
+                            Text(L10n.t("按住唤起 → 划向扇区 → 松开即执行（盲操推荐）", "Hold → Swipe → Release to Execute (Recommended)")).tag(TriggerMode.holdAndRelease)
+                            Text(L10n.t("唤起后保持打开 → 移动光标点击执行（Tap-Click）", "Toggle Open → Move & Click (Tap-Click)")).tag(TriggerMode.tapAndClick)
                         }
                     }
                 }
             } header: {
                 deviceSectionHeader(
                     icon: "keyboard",
-                    title: "键盘呼出",
+                    title: L10n.t("键盘呼出", "Keyboard Trigger"),
                     badge: vm.configuration.trigger.keyboardSummary,
                     isEnabled: vm.configuration.trigger.enableKeyboardTrigger
                 )
@@ -1793,64 +1847,79 @@ struct EditorWindowView: View {
 
             // Card 3: Dedicated Mouse Button Trigger
             Section {
-                Toggle("开启鼠标按键零延迟呼出", isOn: $vm.configuration.trigger.enableMouseButtonTrigger)
+                Toggle(L10n.t("开启鼠标按键零延迟呼出", "Enable Zero-Latency Mouse Button Trigger"), isOn: $vm.configuration.trigger.enableMouseButtonTrigger)
 
                 if vm.configuration.trigger.enableMouseButtonTrigger {
-                    Picker("鼠标触发按键", selection: $vm.configuration.trigger.mouseButton) {
+                    Picker(L10n.t("鼠标触发按键", "Mouse Button"), selection: $vm.configuration.trigger.mouseButton) {
                         ForEach(MouseTriggerButton.allCases, id: \.self) { btn in
                             Text(btn.displayName).tag(btn)
                         }
                     }
 
-                    Picker("鼠标按键呼出目标", selection: Binding<UUID?>(
+                    Picker(L10n.t("鼠标按键呼出目标", "Target Profile"), selection: Binding<UUID?>(
                         get: { vm.configuration.trigger.mouseTriggerProfileID },
                         set: { vm.configuration.trigger.mouseTriggerProfileID = $0 }
                     )) {
-                        Text("跟随当前前台 App 自动切换（默认）").tag(UUID?.none)
+                        Text(L10n.t("跟随当前前台 App 自动切换（默认）", "Follow Frontmost App (Default)")).tag(UUID?.none)
                         Divider()
                         ForEach(vm.configuration.profiles) { profile in
-                            Text("固定呼出：\(profile.name)").tag(Optional(profile.id))
+                            Text(L10n.t("固定呼出：\(profile.name)", "Pinned: \(profile.name)")).tag(Optional(profile.id))
                         }
                     }
                 }
             } header: {
                 deviceSectionHeader(
                     icon: "computermouse",
-                    title: "鼠标中键 / 侧键呼出",
+                    title: L10n.t("鼠标中键 / 侧键呼出", "Mouse Middle / Side Button"),
                     badge: vm.configuration.trigger.mouseSummary,
                     isEnabled: vm.configuration.trigger.enableMouseButtonTrigger
                 )
             }
 
             // Card 4: Liquid Glass Appearance + Collapsible Advanced Geometry
-            Section("液态玻璃外观与触觉反馈") {
-                Picker("macOS 26 液态玻璃质感", selection: $vm.configuration.appearance.glassStyle) {
-                    Text("Regular（标准通透磨砂液态玻璃）").tag(GlassStyleOption.regular)
-                    Text("Clear（极简清透高折射玻璃）").tag(GlassStyleOption.clear)
+            Section(L10n.t("液态玻璃外观与触觉反馈", "Liquid Glass Appearance & Haptics")) {
+                Picker(L10n.t("液态玻璃质感", "Liquid Glass Style"), selection: $vm.configuration.appearance.glassStyle) {
+                    Text(L10n.t("Regular（标准通透磨砂液态玻璃）", "Regular (Balanced Frosted Liquid Glass)")).tag(GlassStyleOption.regular)
+                    Text(L10n.t("Clear（极简清透高折射玻璃）", "Clear (Ultra-Clear High-Refraction Glass)")).tag(GlassStyleOption.clear)
                 }
-                Toggle("显示扇区文字标签", isOn: $vm.configuration.appearance.showSliceLabels)
-                Toggle("触控板切换扇区/层级微震动反馈（Haptics）", isOn: $vm.configuration.trigger.enableHaptics)
+                Toggle(L10n.t("显示扇区文字标签", "Show Slice Labels"), isOn: $vm.configuration.appearance.showSliceLabels)
+                Toggle(L10n.t("触控板切换扇区/层级微震动反馈（Haptics）", "Haptic Feedback on Slice / Ring Change"), isOn: $vm.configuration.trigger.enableHaptics)
 
-                DisclosureGroup("高级几何微调", isExpanded: $vm.showAdvancedGeometry) {
+                DisclosureGroup(L10n.t("高级几何微调", "Advanced Geometry"), isExpanded: $vm.showAdvancedGeometry) {
                     Slider(value: $vm.configuration.trigger.deadZoneRadius, in: 26...46, step: 2) {
-                        Text("中心 App 图标死区半径：\(Int(vm.configuration.trigger.deadZoneRadius)) pt")
+                        Text(L10n.t("中心 App 图标死区半径：\(Int(vm.configuration.trigger.deadZoneRadius)) pt", "Center Dead Zone Radius: \(Int(vm.configuration.trigger.deadZoneRadius)) pt"))
                     }
                     Slider(value: $vm.configuration.trigger.ringRadius, in: 96...132, step: 4) {
-                        Text("一级主环外半径：\(Int(vm.configuration.trigger.ringRadius)) pt")
+                        Text(L10n.t("一级主环外半径：\(Int(vm.configuration.trigger.ringRadius)) pt", "Ring 1 Outer Radius: \(Int(vm.configuration.trigger.ringRadius)) pt"))
                     }
                 }
             }
 
-            // Card 5: System Integration
-            Section("系统集成") {
-                Toggle("开机登录时自动启动 PrismWheel", isOn: Binding(
+            // Card 5: System Integration & Language
+            Section(L10n.t("系统集成与语言", "System Integration & Language")) {
+                Picker(L10n.t("界面语言 (Language)", "UI Language (语言)"), selection: Binding(
+                    get: { vm.configuration.language },
+                    set: { newLang in
+                        L10n.current = newLang
+                        vm.configuration.language = newLang
+                        saveNow()
+                    }
+                )) {
+                    ForEach(AppLanguage.allCases, id: \.self) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
+                }
+
+                Toggle(L10n.t("开机登录时自动启动 PrismWheel", "Launch PrismWheel at Login"), isOn: Binding(
                     get: { vm.launchAtLogin },
                     set: { enabled in
                         if LaunchAtLoginManager.setEnabled(enabled) {
                             vm.launchAtLogin = enabled
-                            vm.statusMessage = enabled ? "已开启开机自启" : "已关闭开机自启"
+                            vm.statusMessage = enabled
+                                ? L10n.t("已开启开机自启", "Launch at login enabled")
+                                : L10n.t("已关闭开机自启", "Launch at login disabled")
                         } else {
-                            vm.statusMessage = "开机自启设置失败（请确认应用位于 /Applications）"
+                            vm.statusMessage = L10n.t("开机自启设置失败（请确认应用位于 /Applications）", "Failed to toggle launch at login (ensure app is in /Applications)")
                         }
                     }
                 ))
@@ -1927,34 +1996,36 @@ struct EditorWindowView: View {
 
     private var diagnosticsTab: some View {
         Form {
-            Section("系统权限与安全输入状态") {
-                LabeledContent("输入监控（Input Monitoring）", value: permissionManager.hasInputMonitoring ? "已授权" : "未授权")
-                LabeledContent("辅助功能（Accessibility）", value: permissionManager.hasAccessibility ? "已授权" : "未授权")
-                LabeledContent("安全输入模式（Secure Input）", value: permissionManager.isSecureInputEnabled ? "已激活（受限）" : "正常")
-                Button("打开权限引导窗口") {
+            Section(L10n.t("系统权限与安全输入状态", "System Permissions & Secure Input")) {
+                LabeledContent(L10n.t("输入监控（Input Monitoring）", "Input Monitoring"), value: permissionManager.hasInputMonitoring ? L10n.t("已授权", "Granted") : L10n.t("未授权", "Not Granted"))
+                LabeledContent(L10n.t("辅助功能（Accessibility）", "Accessibility"), value: permissionManager.hasAccessibility ? L10n.t("已授权", "Granted") : L10n.t("未授权", "Not Granted"))
+                LabeledContent(L10n.t("安全输入模式（Secure Input）", "Secure Input"), value: permissionManager.isSecureInputEnabled ? L10n.t("已激活（受限）", "Active (Restricted)") : L10n.t("正常", "Normal"))
+                Button(L10n.t("打开权限引导窗口", "Open Permissions Guide")) {
                     onOpenOnboarding()
                 }
             }
 
-            Section("热唤起延迟实时指标（SLA 目标 P95 ≤ 16ms）") {
+            Section(L10n.t("热唤起延迟实时指标（SLA 目标 P95 ≤ 16ms）", "Hot Activation Latency Metrics (Target P95 ≤ 16ms)")) {
                 let metrics = SignpostMetrics.shared
-                LabeledContent("已采样次数", value: "\(metrics.recentHotLatenciesMs.count)")
+                LabeledContent(L10n.t("已采样次数", "Samples"), value: "\(metrics.recentHotLatenciesMs.count)")
                 LabeledContent(
-                    "平均延迟",
-                    value: metrics.averageLatencyMs.map { String(format: "%.2f ms", $0) } ?? "暂无采样"
+                    L10n.t("平均延迟", "Average Latency"),
+                    value: metrics.averageLatencyMs.map { String(format: "%.2f ms", $0) } ?? L10n.t("暂无采样", "No samples yet")
                 )
                 LabeledContent(
-                    "P95 延迟",
-                    value: metrics.p95LatencyMs.map { String(format: "%.2f ms", $0) } ?? "暂无采样"
+                    L10n.t("P95 延迟", "P95 Latency"),
+                    value: metrics.p95LatencyMs.map { String(format: "%.2f ms", $0) } ?? L10n.t("暂无采样", "No samples yet")
                 )
             }
 
-            Section("配置备份与迁移（JSON）") {
+            Section(L10n.t("配置备份与迁移（JSON）", "Backup & Migration (JSON)")) {
                 HStack {
-                    Button("导出配置 JSON...") { exportJSON() }
-                    Button("导入配置 JSON...") { importJSON() }
-                    Button("恢复出厂默认预设（含 3 级示例与动态分组）", role: .destructive) {
+                    Button(L10n.t("导出配置 JSON...", "Export JSON...")) { exportJSON() }
+                    Button(L10n.t("导入配置 JSON...", "Import JSON...")) { importJSON() }
+                    Button(L10n.t("恢复出厂默认预设（含 3 级示例与动态分组）", "Reset to Factory Defaults"), role: .destructive) {
+                        let lang = vm.configuration.language
                         vm.configuration = .starterDefault()
+                        vm.configuration.language = lang
                         vm.editingSubmenuPath = []
                         vm.selectedProfileID = vm.configuration.profiles.first?.id
                         vm.selectedItemID = vm.configuration.profiles.first?.items.first?.id
