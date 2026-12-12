@@ -207,7 +207,7 @@ internal static class Win32
 
     public static List<(string Title, string ProcessName)> ListRunningWindowApps()
     {
-        var results = new List<(string, string)>();
+        var results = new List<(string Title, string ProcessName)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int selfPid = Environment.ProcessId;
         foreach (var proc in Process.GetProcesses())

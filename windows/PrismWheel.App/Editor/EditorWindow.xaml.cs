@@ -323,7 +323,7 @@ public partial class EditorWindow : Window
                 {
                     Text = iconGlyph,
                     FontSize = 13,
-                    Foreground = Colors.White,
+                    Foreground = System.Windows.Media.Brushes.White,
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                     VerticalAlignment = System.Windows.VerticalAlignment.Center
                 }
@@ -546,7 +546,7 @@ public partial class EditorWindow : Window
             {
                 Text = string.IsNullOrWhiteSpace(item.IconGlyph) ? "✦" : item.IconGlyph,
                 FontSize = 19,
-                Foreground = Colors.White,
+                Foreground = System.Windows.Media.Brushes.White,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center
             });
             stack.Children.Add(new TextBlock
@@ -554,7 +554,7 @@ public partial class EditorWindow : Window
                 Text = item.Title,
                 FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Colors.White,
+                Foreground = System.Windows.Media.Brushes.White,
                 MaxWidth = 86,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
@@ -786,7 +786,7 @@ public partial class EditorWindow : Window
         foreach (var hex in PresetColors)
         {
             var col = ParseColor(hex, Colors.DodgerBlue);
-            var btn = new Button
+            var btn = new System.Windows.Controls.Button
             {
                 Width = 24,
                 Height = 24,
@@ -812,7 +812,7 @@ public partial class EditorWindow : Window
 
     private static ControlTemplate CreateColorDotTemplate(System.Windows.Media.Color color)
     {
-        var template = new ControlTemplate(typeof(Button));
+        var template = new ControlTemplate(typeof(System.Windows.Controls.Button));
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(Border.WidthProperty, 22.0);
         border.SetValue(Border.HeightProperty, 22.0);
@@ -844,7 +844,7 @@ public partial class EditorWindow : Window
         foreach (var glyph in glyphs)
         {
             bool active = glyph == currentGlyph;
-            var btn = new Button
+            var btn = new System.Windows.Controls.Button
             {
                 Content = glyph,
                 Width = 38,
