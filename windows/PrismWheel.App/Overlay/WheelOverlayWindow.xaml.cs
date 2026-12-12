@@ -39,7 +39,7 @@ public partial class WheelOverlayWindow : Window
             exStyle | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_TRANSPARENT);
     }
 
-    public void ShowAtScreenPoint(Win32.POINT screenPx, WheelProfile profile, WheelConfiguration config)
+    internal void ShowAtScreenPoint(Win32.POINT screenPx, WheelProfile profile, WheelConfiguration config)
     {
         _activeProfile = profile;
         _config = config;
@@ -75,7 +75,7 @@ public partial class WheelOverlayWindow : Window
         Show();
     }
 
-    public void UpdatePointer(Win32.POINT screenPx)
+    internal void UpdatePointer(Win32.POINT screenPx)
     {
         if (_activeProfile is null) return;
         var cursorDip = new Point2D(screenPx.X / _dpiScaleX, screenPx.Y / _dpiScaleY);
@@ -93,7 +93,7 @@ public partial class WheelOverlayWindow : Window
         }
     }
 
-    public WheelItem? CommitAndHide(Win32.POINT screenPx)
+    internal WheelItem? CommitAndHide(Win32.POINT screenPx)
     {
         UpdatePointer(screenPx);
         var leaf = _currentHit?.ActiveLeaf;
