@@ -14,8 +14,8 @@ dist/
 xcuserdata/
 DerivedData/
 
-# Local promo video, website & scratch assets (not part of the Swift app source)
-web/
+# Local promo video & scratch assets (not part of the Swift app or GitHub Pages site)
+web/happywan_refs/
 promo_video/
 remotion-promo/
 Assets/AppIconSource.jpg

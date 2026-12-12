@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrismWheel — macOS 原生液态玻璃扇形效率轮盘</title>
+  <meta name="description" content="PrismWheel 是专为 macOS 打造的原生液态玻璃扇形效率轮盘，支持 macOS 14+ Universal（macOS 26+ 原生 Liquid Glass），单手划动即可触发应用、三级同心弧带、窗口分屏与办公自动化流程。">
+  <link rel="icon" type="image/png" href="assets/app-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Quiet Fixed Navigation -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="PrismWheel 首页">
+        <img class="brand-mark" src="assets/app-icon.png" alt="PrismWheel 图标" width="28" height="28">
+        <span class="brand-name">PrismWheel</span>
+      </a>
+
+      <nav class="site-nav" aria-label="主导航">
+        <a href="#architecture">同心弧带</a>
+        <a href="#contexts">场景预设</a>
+        <a href="#workflows">桌面引擎</a>
+        <a href="#community">模板社区</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="text-link-btn" href="https://github.com/pingzia-drawing/PrismWheel" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <button class="text-link-btn" type="button" data-open-video>观看短片</button>
+        <a class="btn btn-primary btn-sm" href="#download">免费下载</a>
+      </div>
+
+      <button class="mobile-menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" id="mobileMenuBtn">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M3 6h14M3 10h14M3 14h14"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="mobile-nav-drawer" id="mobileNavDrawer" hidden>
+      <a href="#architecture">同心弧带</a>
+      <a href="#contexts">场景预设</a>
+      <a href="#workflows">桌面引擎</a>
+      <a href="#community">模板社区</a>
+      <a href="https://github.com/pingzia-drawing/PrismWheel" target="_blank" rel="noopener noreferrer">GitHub 开源仓库</a>
+      <button type="button" data-open-video>观看 38 秒短片</button>
+      <a class="btn btn-primary" href="#download">免费下载 macOS 版</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Section 1: Asymmetric Editorial Hero + Live Interactive Liquid Glass Stage -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-kicker">
+            <kbd class="keycap">⌘</kbd>
+            <span>长按 0.5 秒唤起 · 支持 macOS 14+（macOS 26+ 原生 Liquid Glass）</span>
+          </div>
+
+          <h1 class="hero-title">指尖所向，<br>一划即达</h1>
+
+          <p class="hero-lead">
+            专为 macOS 液态玻璃时代打造的原生扇形效率轮盘。无需记忆复杂快捷键，单手划动即可展开三级同心弧带，完成应用切换、窗口分屏与办公批量处理。
+          </p>
+
+          <div class="hero-cta-row">
+            <a class="btn btn-primary" href="#download">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2.5v8M4.75 7.5 8 10.75 11.25 7.5M2.75 13h10.5"/>
+              </svg>
+              <span>下载 macOS 原生版</span>
+            </a>
+            <button class="btn btn-secondary" type="button" data-open-video>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="8" r="6"/>
+                <path d="M6.75 5.6 10.5 8l-3.75 2.4V5.6Z" fill="currentColor" stroke="none"/>
+              </svg>
+              <span>观看 38 秒宣传片</span>
+            </button>
+          </div>
+
+          <dl class="hero-meta">
+            <div>
+              <dt>技术栈</dt>
+              <dd>Swift 6 原生</dd>
+            </div>
+            <div>
+              <dt>运行模式</dt>
+              <dd>100% 本地离线</dd>
+            </div>
+            <div>
+              <dt>输入支持</dt>
+              <dd>键盘 · 触控板 · 鼠标</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Product Moment 1: Real Interactive 3-Ring Liquid Glass Playground -->
+        <div class="hero-stage-wrap">
+          <div class="mac-stage" id="heroStage" aria-label="PrismWheel 交互体验区">
+            <div class="mac-stage-bar">
+              <div class="traffic-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+
+              <div class="stage-context-tabs" role="tablist" aria-label="切换体验场景">
+                <button class="stage-tab is-active" type="button" role="tab" aria-selected="true" data-preset="global">全局效率</button>
+                <button class="stage-tab" type="button" role="tab" aria-selected="false" data-preset="safari">Safari</button>
+                <button class="stage-tab" type="button" role="tab" aria-selected="false" data-preset="designer">设计师</button>
+                <button class="stage-tab" type="button" role="tab" aria-selected="false" data-preset="office">办公学术</button>
+              </div>
+
+              <div class="stage-hint">移动指针试划</div>
+            </div>
+
+            <div class="wheel-canvas-area" id="wheelCanvasArea">
+              <!-- Subtle HUD feedback pill inside stage -->
+              <div class="stage-hud" id="stageHud" aria-live="polite" hidden>
+                <span class="stage-hud-dot" id="stageHudDot"></span>
+                <span id="stageHudText">已触发动作</span>
+              </div>
+
+              <!-- Precision Vector Interactive 3-Ring Liquid Glass Wheel -->
+              <svg id="prismWheelSvg" class="wheel-svg" viewBox="-268 -282 536 536" role="img" aria-label="可交互三级同心液态玻璃轮盘">
+                <defs>
+                  <linearGradient id="glassBaseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+                    <stop offset="55%" stop-color="#F2F6FC" stop-opacity="0.88"/>
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+                  </linearGradient>
+                  <linearGradient id="activePrismGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#22B8FA"/>
+                    <stop offset="52%" stop-color="#1D6BF3"/>
+                    <stop offset="100%" stop-color="#6B4CE6"/>
+                  </linearGradient>
+                  <linearGradient id="ring2Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+                    <stop offset="100%" stop-color="#EEF4FC" stop-opacity="0.86"/>
+                  </linearGradient>
+                  <filter id="wheelShadow" x="-25%" y="-25%" width="150%" height="150%">
+                    <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.11"/>
+                  </filter>
+                  <filter id="arcShadow" x="-25%" y="-25%" width="150%" height="150%">
+                    <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.09"/>
+                  </filter>
+                </defs>
+
+                <!-- Subtle optical compass reference ring -->
+                <g id="wheelCompass" opacity="0.55">
+                  <circle cx="0" cy="0" r="134" fill="none" stroke="rgba(15,23,42,0.08)" stroke-width="1" stroke-dasharray="3 6"/>
+                </g>
+
+                <!-- Dynamic layers populated by app.js -->
+                <g id="ring3Layer"></g>
+                <g id="ring2Layer"></g>
+                <g id="ring1Layer" filter="url(#wheelShadow)"></g>
+                <g id="hubLayer"></g>
+              </svg>
+            </div>
+
+            <!-- Signature Detail: Live Polar Coordinate Telemetry Strip -->
+            <div class="stage-telemetry">
+              <div class="telemetry-left">
+                <span class="telemetry-dot"></span>
+                <span class="telemetry-readout" id="telemetryReadout">0° · 第 1 环 · 设计工作流</span>
+              </div>
+              <div class="telemetry-right">
+                <span>点击任意叶扇区试跑</span>
+                <span class="telemetry-sep">·</span>
+                <button class="telemetry-reset" type="button" id="demoCycleBtn">自动演示</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Concentric Architecture & Safe Steering Corridor -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">三级同心液态玻璃弧带</h2>
+          <p class="section-desc">
+            告别传统嵌套菜单的反复点击。划入一级分组，外圈自然绽放弯月玻璃弧带；继续向外划过即可直达二级与三级动作，松手即完成触发。
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-points">
+            <article class="arch-item is-active" data-ring-focus="1">
+              <div class="arch-index">01</div>
+              <div class="arch-body">
+                <h3>360° 连续磨砂主环</h3>
+                <p>居中显示当前前景应用图标，外环以 0.5pt 极细光学分割线排布常用入口，内置 ±4° 角度滞回防抖算法，边界划动绝不抖动闪烁。</p>
+              </div>
+            </article>
+
+            <article class="arch-item" data-ring-focus="2">
+              <div class="arch-index">02</div>
+              <div class="arch-body">
+                <h3>安全走廊防误触锁死</h3>
+                <p>从第一级扇区斜向划往第二级弧带两端时，安全走廊算法自动锁定父级分组，确保外圈弧带不会因指针掠过相邻扇区而突然塌缩。</p>
+              </div>
+            </article>
+
+            <article class="arch-item" data-ring-focus="3">
+              <div class="arch-index">03</div>
+              <div class="arch-body">
+                <h3>最外层无限扇区延伸</h3>
+                <p>依据菲茨定律，最外层叶子动作的命中区域向外延伸至屏幕边界。盲操时无需控制划动距离，朝方向甩手松开即可百分百命中。</p>
+              </div>
+            </article>
+          </div>
+
+          <!-- Interactive Polar Geometry Diagram -->
+          <div class="arch-diagram-card">
+            <div class="diagram-header">
+              <span>光学极坐标分区示意</span>
+              <span class="mono-meta" id="archMetricLabel">死区 26pt · 1 环 108pt · 2 环 172pt · 3 环 ∞</span>
+            </div>
+
+            <svg class="arch-svg" viewBox="0 0 480 340" role="img" aria-label="同心环安全走廊几何示意">
+              <!-- Outer infinite zone field -->
+              <circle cx="240" cy="215" r="196" fill="rgba(29, 107, 243, 0.03)" stroke="rgba(29, 107, 243, 0.14)" stroke-dasharray="4 5"/>
+              <!-- Ring 3 arc band -->
+              <path id="diagRing3" d="M 116 112 A 162 162 0 0 1 364 112 L 333 138 A 122 122 0 0 0 147 138 Z" fill="rgba(29,107,243,0.08)" stroke="rgba(29,107,243,0.34)" stroke-width="1.2"/>
+              <!-- Ring 2 arc band -->
+              <path id="diagRing2" d="M 152 142 A 116 116 0 0 1 328 142 L 301 164 A 82 82 0 0 0 179 164 Z" fill="rgba(15,23,42,0.04)" stroke="rgba(15,23,42,0.18)" stroke-width="1.2"/>
+              <!-- Ring 1 disc -->
+              <circle id="diagRing1" cx="240" cy="215" r="76" fill="#FFFFFF" stroke="rgba(15,23,42,0.16)" stroke-width="1.2"/>
+              <!-- Parent sector wedge -->
+              <path d="M 205 147 A 76 76 0 0 1 275 147 L 254 190 A 28 28 0 0 0 226 190 Z" fill="rgba(29,107,243,0.16)" stroke="#1D6BF3" stroke-width="1.2"/>
+              <!-- Center dead zone -->
+              <circle cx="240" cy="215" r="28" fill="#F6F8FB" stroke="rgba(15,23,42,0.20)" stroke-width="1.2"/>
+              <text x="240" y="219" text-anchor="middle" font-size="11" fill="#475569" font-family="SF Mono, monospace">死区</text>
+
+              <!-- Safe Steering Corridor triangle dashed guide -->
+              <path d="M 240 164 L 160 138 M 240 164 L 320 138" stroke="#1D6BF3" stroke-width="1.4" stroke-dasharray="4 4"/>
+              <circle cx="240" cy="164" r="3.5" fill="#1D6BF3"/>
+              <circle cx="305" cy="126" r="4" fill="#1D6BF3"/>
+              <path d="M 240 164 Q 268 136 305 126" fill="none" stroke="#1D6BF3" stroke-width="1.8"/>
+
+              <!-- Clean technical callouts -->
+              <text x="240" y="42" text-anchor="middle" font-size="12" fill="#1D6BF3" font-weight="500">最外层无限延伸命中区 (∞)</text>
+              <text x="240" y="96" text-anchor="middle" font-size="11.5" fill="#0F172A">第 3 级弯月弧带</text>
+              <text x="240" y="132" text-anchor="middle" font-size="11.5" fill="#475569">第 2 级弯月弧带</text>
+              <text x="366" y="176" text-anchor="start" font-size="11.5" fill="#1D6BF3">安全走廊锁定</text>
+              <text x="240" y="314" text-anchor="middle" font-size="11.5" fill="#64748B" font-family="SF Mono, monospace">屏幕边缘自动内收 · 保持指针逻辑原点零偏移</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Context-Aware App Intelligence & Presets -->
+    <section class="section section-tinted" id="contexts">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">切到哪个应用，就懂你的下一步</h2>
+          <p class="section-desc">
+            根据当前激活窗口的 Bundle ID 自动切换对应场景轮盘。内置 8 套开箱即用的职业预设，所有扇区均可拖拽换序并实时生效。
+          </p>
+        </div>
+
+        <div class="context-split">
+          <div class="context-list" role="tablist" aria-label="场景轮盘列表">
+            <button class="context-row is-active" type="button" role="tab" aria-selected="true" data-ctx="office">
+              <div class="context-row-head">
+                <span class="context-row-title">办公与学术全能盘</span>
+                <span class="mono-meta">6 项核心流程</span>
+              </div>
+              <p>Word 学校规范一键自动排版、导出 PDF、批量转图、多文件解压与苹果原生离线截图 OCR。</p>
+            </button>
+
+            <button class="context-row" type="button" role="tab" aria-selected="false" data-ctx="designer">
+              <div class="context-row-head">
+                <span class="context-row-title">设计师灵感与 Pro 工作盘</span>
+                <span class="mono-meta">网页 + 工具组</span>
+              </div>
+              <p>内置小红书、站酷、Behance、Dribbble 一键触达，叠加 Affinity / Figma 快捷操作与屏幕取色器。</p>
+            </button>
+
+            <button class="context-row" type="button" role="tab" aria-selected="false" data-ctx="ai">
+              <div class="context-row-head">
+                <span class="context-row-title">Antigravity 与 ChatGPT 效率盘</span>
+                <span class="mono-meta">AI 工作流</span>
+              </div>
+              <p>选中文字即刻触发代码解释、文案润色、长文摘要与剪贴板文本清洗，支持一键连招宏指令。</p>
+            </button>
+
+            <button class="context-row" type="button" role="tab" aria-selected="false" data-ctx="browser">
+              <div class="context-row-head">
+                <span class="context-row-title">Safari 与 Chrome 浏览盘</span>
+                <span class="mono-meta">零延迟注入</span>
+              </div>
+              <p>新建标签、刷新页面、恢复误关页、聚焦地址栏与划词直搜，全部以底层事件精准送达浏览器。</p>
+            </button>
+          </div>
+
+          <!-- Dynamic Context Detail Preview Panel -->
+          <div class="context-preview" id="contextPreview">
+            <!-- Rendered by app.js with real interactive micro-demos (e.g., Word before/after toggle, Hex swatch) -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Desktop Workflow Engine (Asymmetric Rhythm + Live Window Tiling Simulator) -->
+    <section class="section" id="workflows">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">不只是启动器，更是顺手的桌面引擎</h2>
+          <p class="section-desc">
+            将高频的窗口排布、硬件呼出方式与系统能力收归同一套极简手势，功能之间互不排斥，不增加任何认知负担。
+          </p>
+        </div>
+
+        <div class="engine-grid">
+          <!-- Interactive Window Tiling Simulator (7 cols) -->
+          <div class="panel-card panel-wide">
+            <div class="panel-head">
+              <div>
+                <h3>智能窗口分屏</h3>
+                <p class="panel-sub">三步尺寸防夹紧算法，兼容原生应用、浏览器与 Electron 窗口。</p>
+              </div>
+              <div class="tile-controls" role="group" aria-label="试玩窗口分屏">
+                <button class="tile-btn is-active" type="button" data-tile="left">左半屏</button>
+                <button class="tile-btn" type="button" data-tile="right">右半屏</button>
+                <button class="tile-btn" type="button" data-tile="center">居中 75%</button>
+                <button class="tile-btn" type="button" data-tile="full">铺满屏幕</button>
+              </div>
+            </div>
+
+            <div class="mini-desktop" id="miniDesktop">
+              <div class="mini-menubar">
+                <span class="mini-mb-brand">PrismWheel</span>
+                <span class="mono-meta" id="tileCoordReadout">x: 0 · w: 50% · h: 100%</span>
+              </div>
+              <div class="mini-desktop-canvas">
+                <div class="mini-window is-left" id="miniWindow">
+                  <div class="mini-window-bar">
+                    <span></span><span></span><span></span>
+                    <em class="mini-win-title">文档编辑窗口</em>
+                  </div>
+                  <div class="mini-window-body">
+                    <div class="skel-line w-48"></div>
+                    <div class="skel-line w-85"></div>
+                    <div class="skel-line w-72"></div>
+                    <div class="skel-line w-60"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3-Device Parallel Triggers (5 cols) -->
+          <div class="panel-card panel-narrow">
+            <div class="panel-head-stack">
+              <h3>键、触、鼠三端并行</h3>
+              <p class="panel-sub">三套设备独立开关，可为每种呼出方式绑定各自专属的轮盘配置。</p>
+            </div>
+
+            <ul class="trigger-matrix">
+              <li>
+                <div class="trigger-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"/>
+                    <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/>
+                  </svg>
+                </div>
+                <div class="trigger-info">
+                  <strong>键盘热键</strong>
+                  <span>长按修饰键、双击或自定义组合键，不影响常规 ⌘C / ⌘V</span>
+                </div>
+                <kbd class="keycap">⌘ 0.5s</kbd>
+              </li>
+
+              <li>
+                <div class="trigger-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2"/>
+                    <path d="M3 15h18"/>
+                  </svg>
+                </div>
+                <div class="trigger-info">
+                  <strong>苹果触控板</strong>
+                  <span>支持三指轻拍、力度触控重按或修饰键配合轻点</span>
+                </div>
+                <kbd class="keycap">三指轻拍</kbd>
+              </li>
+
+              <li>
+                <div class="trigger-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="3" width="12" height="18" rx="6"/>
+                    <path d="M12 7v4"/>
+                  </svg>
+                </div>
+                <div class="trigger-info">
+                  <strong>鼠标中键与侧键</strong>
+                  <span>右手握鼠零等待即时呼出，按住划选松手触发</span>
+                </div>
+                <kbd class="keycap">侧键 0s</kbd>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Quiet Stat Row (Pure numbers + clear comparison, zero decorative fluff) -->
+        <div class="stat-strip">
+          <div class="stat-cell">
+            <div class="stat-value">0.5 s</div>
+            <div class="stat-label">默认长按唤起时长，鼠标侧键支持 0 秒零延迟即时呼出</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-value">8,000+</div>
+            <div class="stat-label">直连苹果系统内置 SF Symbols 图标库，并原生支持 Emoji 与 SVG 代码</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-value">0 MB</div>
+            <div class="stat-label">纯 Swift 6 与 SwiftUI / AppKit 原生构建，无 Electron 运行时内存负担</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Open Static Template Community & Local Privacy -->
+    <section class="section section-tinted" id="community">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title">开放模板生态，始终离线克制</h2>
+          <p class="section-desc">
+            基于纯静态 JSON 的社区模板库，无需注册账号、零服务器追踪。导入他人分享的轮盘前，本地安全引擎会自动扫描并拦截高危脚本。
+          </p>
+        </div>
+
+        <div class="community-layout">
+          <div class="template-table" role="table" aria-label="社区精选模板">
+            <div class="template-row template-row-head" role="row">
+              <span role="columnheader">模板名称</span>
+              <span role="columnheader">适用场景</span>
+              <span role="columnheader">包含能力</span>
+              <span role="columnheader">安全校验</span>
+            </div>
+
+            <div class="template-row" role="row">
+              <strong role="cell">办公与学术全能盘</strong>
+              <span role="cell" class="muted">论文与日常文档</span>
+              <span role="cell">Word 规范排版 · 导出 PDF · 批量转图解压 · OCR</span>
+              <span role="cell" class="status-safe">无高危脚本</span>
+            </div>
+
+            <div class="template-row" role="row">
+              <strong role="cell">设计师灵感直达盘</strong>
+              <span role="cell" class="muted">视觉与 UI 设计</span>
+              <span role="cell">小红书 · 站酷 · Behance · 屏幕取色 #HEX</span>
+              <span role="cell" class="status-safe">无高危脚本</span>
+            </div>
+
+            <div class="template-row" role="row">
+              <strong role="cell">Antigravity 编程盘</strong>
+              <span role="cell" class="muted">AI 辅助开发</span>
+              <span role="cell">代码解释 · 快速重构 · 终端切换 · 剪贴板历史</span>
+              <span role="cell" class="status-safe">无高危脚本</span>
+            </div>
+
+            <div class="template-row" role="row">
+              <strong role="cell">视频剪辑加速盘</strong>
+              <span role="cell" class="muted">后期与调色</span>
+              <span role="cell">时间线切片 · 导出预设 · 快捷文件夹直达</span>
+              <span role="cell" class="status-safe">无高危脚本</span>
+            </div>
+          </div>
+
+          <!-- Promo Film Preview Card -->
+          <div class="film-card">
+            <div class="film-thumb" data-open-video role="button" tabindex="0" aria-label="播放 45 秒宣传片">
+              <img src="assets/video-poster.png" alt="PrismWheel 45 秒宣传片封面" loading="lazy">
+              <div class="film-play-badge">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+                  <path d="M5.5 3.6 14.5 9l-9 5.4V3.6Z"/>
+                </svg>
+                <span>播放 38 秒发布短片</span>
+              </div>
+            </div>
+            <div class="film-caption">
+              <strong>38 秒看懂全部核心交互</strong>
+              <p>1080p 60fps 实机交互演示，包含三级弧带展开、多场景自动切换与窗口分屏实测。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Minimal Final Download CTA -->
+    <section class="section download-section" id="download">
+      <div class="container download-inner">
+        <img class="download-icon" src="assets/app-icon.png" alt="PrismWheel 应用图标" width="84" height="84">
+        <h2 class="download-title">把顺手的工具，放在离指尖最近的地方</h2>
+        <p class="download-sub">
+          独立分发原生应用，无需订阅，无需登录账号。下载安装后在系统设置授予辅助功能与输入监控即可使用。
+        </p>
+
+        <div class="download-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/pingzia-drawing/PrismWheel/releases/latest">下载 macOS Universal 版（.dmg）</a>
+          <button class="btn btn-secondary btn-lg" type="button" id="installGuideBtn">首次打开放行命令</button>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/pingzia-drawing/PrismWheel" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
+        </div>
+
+        <div class="install-drawer" id="installDrawer" hidden>
+          <div class="install-drawer-head">
+            <span>拖入「应用程序」后，如首次打开提示“无法验证开发者”，在终端执行一行命令放行即可</span>
+            <button class="copy-cmd-btn" type="button" id="copyInstallCmd">复制命令</button>
+          </div>
+          <pre class="install-code" id="installCode">xattr -cr /Applications/PrismWheel.app
+open /Applications/PrismWheel.app</pre>
+        </div>
+
+        <p class="system-req">系统要求：macOS 14.0 (Sonoma) 及以上 · Universal 原生支持 Apple Silicon (M1–M4) 与 Intel Mac · 安装包仅 ~3 MB</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/app-icon.png" alt="" width="20" height="20">
+        <span>PrismWheel</span>
+      </div>
+      <p class="footer-note">Native Liquid Glass Radial Menu for macOS · MIT 开源 · <a href="https://github.com/pingzia-drawing/PrismWheel" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+    </div>
+  </footer>
+
+  <!-- Clean Native HTML5 Video Theater Modal -->
+  <div class="video-modal" id="videoModal" hidden role="dialog" aria-modal="true" aria-label="PrismWheel 45 秒宣传片">
+    <div class="video-modal-backdrop" data-close-video></div>
+    <div class="video-modal-shell">
+      <div class="video-modal-bar">
+        <span>PrismWheel · 38 秒发布短片 (1080p 60fps)</span>
+        <button class="modal-close-btn" type="button" data-close-video aria-label="关闭视频">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M4.5 4.5 13.5 13.5M13.5 4.5 4.5 13.5"/>
+          </svg>
+        </button>
+      </div>
+      <video id="promoVideo" controls playsinline preload="none" poster="assets/video-poster.png">
+        <source src="assets/prismwheel-promo.mp4" type="video/mp4">
+      </video>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
