@@ -315,22 +315,113 @@ public enum GlassStyleOption: String, Codable, CaseIterable, Equatable, Sendable
     case clear
 }
 
+/// Three-tier bottom clarity presets balancing crystal-clear Liquid Glass refraction with text legibility.
+public enum GlassClarityPreset: String, Codable, CaseIterable, Equatable, Sendable {
+    case ultraClear
+    case balanced
+    case focused
+
+    public var displayName: String {
+        switch self {
+        case .ultraClear: return L10n.t("极致清透", "Ultra Clear")
+        case .balanced:   return L10n.t("平衡推荐", "Balanced")
+        case .focused:    return L10n.t("专注深色", "Focused")
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .ultraClear: return L10n.t("底部 6% 通透折射，搭配暗色/风景壁纸效果最惊艳", "6% crystal-clear bottom refraction (best on dark/scenic wallpapers)")
+        case .balanced:   return L10n.t("底部 18% 底染（默认），兼顾白底网页可读性与通透玻璃感", "18% bottom tint (default) — crisp over light apps while staying airy")
+        case .focused:    return L10n.t("底部 46% 沉稳衬底，长时间高强度编辑更低干扰", "46% deep tint for distraction-free long editing sessions")
+        }
+    }
+
+    public var windowFloorOpacity: Double {
+        switch self {
+        case .ultraClear: return 0.06
+        case .balanced:   return 0.18
+        case .focused:    return 0.46
+        }
+    }
+
+    public var wheelFloorOpacity: Double {
+        switch self {
+        case .ultraClear: return 0.14
+        case .balanced:   return 0.24
+        case .focused:    return 0.44
+        }
+    }
+
+    public var anchorFraction: Double {
+        switch self {
+        case .ultraClear: return 0.24
+        case .balanced:   return 0.30
+        case .focused:    return 0.36
+        }
+    }
+
+    public var featherFraction: Double {
+        switch self {
+        case .ultraClear: return 0.58
+        case .balanced:   return 0.56
+        case .focused:    return 0.54
+        }
+    }
+
+    public var steepness: Double {
+        switch self {
+        case .ultraClear: return 1.80
+        case .balanced:   return 1.65
+        case .focused:    return 1.40
+        }
+    }
+}
+
 public struct AppearanceConfig: Codable, Equatable, Sendable {
+    public static let defaultGradientTopHex = "#040B1D"
+    public static let defaultGradientBottomHex = "#1D58BE"
+
     public var glassStyle: GlassStyleOption
+    public var glassClarity: GlassClarityPreset
+    public var gradientTopHex: String
+    public var gradientBottomHex: String
     public var accentTintHex: String?
     public var showDirectionalBeam: Bool
     public var showSliceLabels: Bool
 
     public init(
         glassStyle: GlassStyleOption = .regular,
+        glassClarity: GlassClarityPreset = .balanced,
+        gradientTopHex: String = AppearanceConfig.defaultGradientTopHex,
+        gradientBottomHex: String = AppearanceConfig.defaultGradientBottomHex,
         accentTintHex: String? = nil,
         showDirectionalBeam: Bool = true,
         showSliceLabels: Bool = true
     ) {
         self.glassStyle = glassStyle
+        self.glassClarity = glassClarity
+        self.gradientTopHex = gradientTopHex
+        self.gradientBottomHex = gradientBottomHex
         self.accentTintHex = accentTintHex
         self.showDirectionalBeam = showDirectionalBeam
         self.showSliceLabels = showSliceLabels
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case glassStyle, glassClarity, gradientTopHex, gradientBottomHex
+        case accentTintHex, showDirectionalBeam, showSliceLabels
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.glassStyle = try c.decodeIfPresent(GlassStyleOption.self, forKey: .glassStyle) ?? .regular
+        self.glassClarity = try c.decodeIfPresent(GlassClarityPreset.self, forKey: .glassClarity) ?? .balanced
+        self.gradientTopHex = try c.decodeIfPresent(String.self, forKey: .gradientTopHex) ?? Self.defaultGradientTopHex
+        self.gradientBottomHex = try c.decodeIfPresent(String.self, forKey: .gradientBottomHex) ?? Self.defaultGradientBottomHex
+        self.accentTintHex = try c.decodeIfPresent(String.self, forKey: .accentTintHex)
+        self.showDirectionalBeam = try c.decodeIfPresent(Bool.self, forKey: .showDirectionalBeam) ?? true
+        self.showSliceLabels = try c.decodeIfPresent(Bool.self, forKey: .showSliceLabels) ?? true
     }
 
     public static let `default` = AppearanceConfig()

@@ -531,4 +531,36 @@ struct PrismWheelCoreTests {
         #expect(decoded.networkBlockRules.count == 1)
         #expect(decoded.networkBlockRules[0].bundleID == "com.canva.affinity")
     }
+
+    @Test("GlassClarityPreset and custom gradient hex colors round-trip and migrate legacy JSON cleanly")
+    func appearanceClarityAndGradientRoundTrip() throws {
+        // Default must be balanced (0.18 bottom floor) + Deep Prussian Blue gradient
+        let def = AppearanceConfig.default
+        #expect(def.glassClarity == .balanced)
+        #expect(def.glassClarity.windowFloorOpacity == 0.18)
+        #expect(def.gradientTopHex == "#040B1D")
+        #expect(def.gradientBottomHex == "#1D58BE")
+
+        // Custom round-trip
+        var config = WheelConfiguration.starterDefault()
+        config.appearance.glassClarity = .ultraClear
+        config.appearance.gradientTopHex = "#0E0624"
+        config.appearance.gradientBottomHex = "#6A3DE8"
+
+        let store = ProfileStore()
+        let data = try store.encodeConfiguration(config)
+        let decoded = try store.decodeConfiguration(from: data)
+        #expect(decoded.appearance.glassClarity == .ultraClear)
+        #expect(decoded.appearance.gradientTopHex == "#0E0624")
+        #expect(decoded.appearance.gradientBottomHex == "#6A3DE8")
+
+        // Legacy JSON missing new appearance fields must fall back cleanly to balanced + Prussian defaults
+        let legacyJSON = #"{"glassStyle":"clear","showDirectionalBeam":true,"showSliceLabels":false}"#
+        let legacyAppearance = try JSONDecoder().decode(AppearanceConfig.self, from: Data(legacyJSON.utf8))
+        #expect(legacyAppearance.glassStyle == .clear)
+        #expect(legacyAppearance.glassClarity == .balanced)
+        #expect(legacyAppearance.gradientTopHex == "#040B1D")
+        #expect(legacyAppearance.gradientBottomHex == "#1D58BE")
+        #expect(!legacyAppearance.showSliceLabels)
+    }
 }

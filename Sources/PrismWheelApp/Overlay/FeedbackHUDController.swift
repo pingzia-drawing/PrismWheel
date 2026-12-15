@@ -72,62 +72,100 @@ final class FeedbackHUDController {
 
 private struct FeedbackHUDView: View {
     let model: FeedbackHUDModel
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let capsule = Capsule(style: .continuous)
+
         ZStack {
             if model.isVisible {
                 ZStack {
-                    // Layer 0: Pure Liquid Glass Capsule behind content (macOS 26+ native Liquid Glass, macOS 14-15 frosted material)
+                    // Layer 0: Native Clear Liquid Glass Capsule + Deep Prussian Blue -> Clear Feathered Gradient
                     Group {
-                        if #available(macOS 26.0, *) {
+                        if reduceTransparency {
+                            capsule
+                                .fill(LGToken.prussianObsidian.opacity(0.96))
+                                .overlay(capsule.strokeBorder(LGToken.highContrastRim, lineWidth: 0.75))
+                        } else if #available(macOS 26.0, *) {
                             GlassEffectContainer(spacing: 8) {
-                                Capsule()
-                                    .fill(Color.clear)
-                                    .glassEffect(.regular, in: Capsule())
-                                    .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
+                                ZStack {
+                                    Color.clear
+                                        .glassEffect(.clear, in: capsule)
+                                    capsule
+                                        .fill(
+                                            LinearGradient(
+                                                stops: LGToken.prussianFeatherStops(
+                                                    startOpacity: 0.86,
+                                                    floorOpacity: 0.16,
+                                                    anchorFraction: 0.20,
+                                                    featherFraction: 0.68,
+                                                    steepness: 1.60
+                                                ),
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                }
+                                .shadow(color: LGToken.prussianObsidian.opacity(0.35), radius: 14, y: 5)
                             }
                         } else {
-                            Capsule()
-                                .fill(.ultraThinMaterial)
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.45), lineWidth: 0.75))
-                                .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
+                            ZStack {
+                                capsule.fill(.ultraThinMaterial)
+                                capsule.fill(
+                                    LinearGradient(
+                                        stops: LGToken.prussianFeatherStops(
+                                            startOpacity: 0.84,
+                                            floorOpacity: 0.18,
+                                            anchorFraction: 0.20,
+                                            featherFraction: 0.68,
+                                            steepness: 1.60
+                                        ),
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                            }
+                            .shadow(color: LGToken.prussianObsidian.opacity(0.32), radius: 14, y: 5)
                         }
                     }
                     .allowsHitTesting(false)
                     .zIndex(0)
 
-                    // Layer 1: Crisp Foreground Content
+                    // Layer 1: Crisp Foreground Content (components.md §2 Status Pill styling)
                     HStack(spacing: 9) {
                         if let hex = model.swatchHex, let color = Color(hex: hex) {
                             Circle()
                                 .fill(color)
                                 .frame(width: 16, height: 16)
-                                .overlay(Circle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1.2))
-                                .shadow(color: color.opacity(0.45), radius: 3)
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.80), lineWidth: 1.0))
+                                .shadow(color: color.opacity(0.55), radius: 3)
                         } else {
+                            let dotColor = model.isWarning ? LGToken.accentAmber : LGToken.accentBlue
                             Image(systemName: model.symbolName)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(model.isWarning ? Color.orange : Color.accentColor)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(dotColor)
+                                .shadow(color: dotColor.opacity(0.55), radius: 3)
                         }
 
                         Text(model.message)
-                            .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(LGToken.inkPrimary)
                             .lineLimit(1)
+                            .lgGlassTextShadow()
                     }
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .overlay {
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75)
+                        capsule.strokeBorder(LGToken.windowTopLitGradient, lineWidth: 0.75)
                     }
                     .zIndex(1)
                 }
                 .fixedSize()
-                .transition(.scale(scale: 0.92).combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: model.isVisible)
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82), value: model.isVisible)
     }
 }

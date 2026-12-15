@@ -276,15 +276,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 980, height: 650),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
+        let controller = NSHostingController(rootView: view.environment(\.colorScheme, .dark))
+        controller.view.wantsLayer = true
+        controller.view.layer?.backgroundColor = NSColor.clear.cgColor
+
+        let window = NSWindow(contentViewController: controller)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.title = L10n.t("PrismWheel · 轮盘编排器与设置", "PrismWheel · Wheel Editor & Settings")
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.isMovableByWindowBackground = false
+        window.setContentSize(NSSize(width: 1080, height: 700))
         window.center()
-        window.contentView = NSHostingView(rootView: view)
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -311,18 +319,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onPreviewWheel: { [weak self] in
                 self?.overlayController?.showCenterPreview()
+            },
+            onClose: { [weak self] in
+                self?.onboardingWindow?.close()
             }
         )
 
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 340),
-            styleMask: [.titled, .closable],
+        let window = FloatingPrussianWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 486, height: 492),
+            styleMask: [.borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = L10n.t("PrismWheel · 权限引导", "PrismWheel · Permissions Guide")
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.isMovableByWindowBackground = true
+        window.appearance = NSAppearance(named: .darkAqua)
         window.center()
-        window.contentView = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
+        hosting.wantsLayer = true
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        window.contentView = hosting
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

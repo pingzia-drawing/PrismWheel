@@ -16,7 +16,7 @@ final class EditorViewModel {
 
         var title: String {
             switch self {
-            case .wheels: return L10n.t("轮盘编排", "Wheels")
+            case .wheels: return L10n.t("轮盘编辑", "Wheel Editor")
             case .trigger: return L10n.t("触发与外观", "Trigger & Glass")
             case .network: return L10n.t("网络管控", "Network")
             case .diagnostics: return L10n.t("权限与诊断", "Diagnostics")
@@ -24,8 +24,25 @@ final class EditorViewModel {
         }
     }
 
+    enum InspectorTab: String, CaseIterable, Identifiable {
+        case action
+        case appearance
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .action: return L10n.t("动作", "Action")
+            case .appearance: return L10n.t("外观", "Appearance")
+            }
+        }
+    }
+
     var configuration: WheelConfiguration
     var selectedTab: EditorTab = .wheels
+    var inspectorTab: InspectorTab = .action
+    var profileSearchText: String = ""
+    var showProfileSettingsPopover: Bool = false
+    var showMoreSliceOptions: Bool = false
     var selectedProfileID: UUID?
     /// Breadcrumb stack of parent submenu UUIDs (0 = Level 1, 1 = Level 2, 2 = Level 3).
     var editingSubmenuPath: [UUID] = []
@@ -41,6 +58,7 @@ final class EditorViewModel {
     var draggingFromIndex: Int?
     var draggingOverIndex: Int?
     var dragTranslation: CGSize = .zero
+    var draggingProfileID: UUID?
     var launchAtLogin: Bool = LaunchAtLoginManager.isEnabled
     var showAdvancedGeometry: Bool = false
     var showCommunityBrowser: Bool = false
@@ -124,107 +142,64 @@ struct EditorWindowView: View {
     let onTestAction: (WheelItem) -> Void
     let onOpenOnboarding: () -> Void
 
+    private var themeAccentHex: String {
+        vm.configuration.appearance.gradientBottomHex
+    }
+
+    private var themeAccentColor: Color {
+        LGToken.vividAccent(fromHex: themeAccentHex)
+    }
+
+    private var themeAccentHighlight: Color {
+        LGToken.vividAccentHighlight(fromHex: themeAccentHex)
+    }
+
     var body: some View {
         // Touch language so SwiftUI immediately re-renders all L10n strings when toggled
         let _ = vm.configuration.language
-        VStack(spacing: 0) {
-            // Top bar
-            HStack(spacing: 12) {
-                Picker("", selection: $vm.selectedTab) {
-                    ForEach(EditorViewModel.EditorTab.allCases) { tab in
-                        Text(tab.title).tag(tab)
+        let clarity = vm.configuration.appearance.glassClarity
+        let gradTopHex = vm.configuration.appearance.gradientTopHex
+        let gradBottomHex = vm.configuration.appearance.gradientBottomHex
+
+        ZStack {
+            // Full-bleed Custom / Deep Prussian Blue -> Translucent Liquid Glass window shell
+            // Default clarity is `.balanced` (0.18 bottom floor); switches live across 3 tiers + custom gradient colors!
+            PrussianLiquidGlassBackground(
+                cornerRadius: 16,
+                topHex: gradTopHex,
+                bottomHex: gradBottomHex,
+                startOpacity: 0.96,
+                floorOpacity: clarity.windowFloorOpacity,
+                anchorFraction: clarity.anchorFraction,
+                featherFraction: clarity.featherFraction,
+                steepness: clarity.steepness,
+                includeBehindWindowBlur: false
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                LGHairlineDivider(horizontalInset: 0)
+
+                Group {
+                    switch vm.selectedTab {
+                    case .wheels:
+                        wheelEditorTab
+                    case .trigger:
+                        triggerAndAppearanceTab
+                    case .network:
+                        networkBlockerTab
+                    case .diagnostics:
+                        diagnosticsTab
                     }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 410)
-
-                Spacer()
-
-                HStack(spacing: 4) {
-                    Button {
-                        if vm.undo() {
-                            onSave(vm.configuration)
-                        }
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help(L10n.t("撤销上一步操作 (⌘Z)", "Undo (⌘Z)"))
-                    .disabled(!vm.canUndo)
-
-                    Button {
-                        if vm.redo() {
-                            onSave(vm.configuration)
-                        }
-                    } label: {
-                        Image(systemName: "arrow.uturn.forward")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help(L10n.t("重做操作 (⇧⌘Z)", "Redo (⇧⌘Z)"))
-                    .disabled(!vm.canRedo)
-                }
-
-                Menu {
-                    ForEach(AppLanguage.allCases, id: \.self) { lang in
-                        Button {
-                            L10n.current = lang
-                            vm.configuration.language = lang
-                            saveNow()
-                        } label: {
-                            if vm.configuration.language == lang {
-                                Label(lang.displayName, systemImage: "checkmark")
-                            } else {
-                                Text(lang.displayName)
-                            }
-                        }
-                    }
-                } label: {
-                    Label(vm.configuration.language.shortLabel, systemImage: "globe")
-                        .font(.caption.weight(.medium))
-                }
-                .menuStyle(.borderedButton)
-                .controlSize(.small)
-                .fixedSize()
-                .help(L10n.t("切换界面语言（简体中文 / English）", "Switch UI Language (English / 简体中文)"))
-
-                HStack(spacing: 5) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                    Text(vm.statusMessage ?? L10n.t("修改即时自动生效", "Auto-saved"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Button(L10n.t("实时预览轮盘", "Preview Wheel")) {
-                    saveNow()
-                    let activeProfile = currentProfileIndex.map { vm.configuration.profiles[$0] }
-                    onPreviewWheel(activeProfile)
-                }
-                .buttonStyle(.borderedProminent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-
-            Divider()
-
-            Group {
-                switch vm.selectedTab {
-                case .wheels:
-                    wheelEditorTab
-                case .trigger:
-                    triggerAndAppearanceTab
-                case .network:
-                    networkBlockerTab
-                case .diagnostics:
-                    diagnosticsTab
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(minWidth: 1000, minHeight: 660)
+        .toolbar {
+            editorToolbarContent
+        }
+        .frame(minWidth: 1040, minHeight: 680)
+        .tint(themeAccentColor)
         .onChange(of: vm.configuration) { _, _ in
             scheduleAutoSave()
         }
@@ -243,216 +218,610 @@ struct EditorWindowView: View {
         }
     }
 
+    // MARK: - Native Unified Single-Row Toolbar (Vertically Centered with Traffic Lights)
+
+    @ToolbarContentBuilder
+    private var editorToolbarContent: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarItem(placement: .navigation) {
+                toolbarBrandAndTabs
+            }
+            .sharedBackgroundVisibility(.hidden)
+
+            ToolbarSpacer(.flexible)
+
+            ToolbarItem(placement: .primaryAction) {
+                toolbarTrailingControls
+            }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .navigation) {
+                toolbarBrandAndTabs
+            }
+            ToolbarItem(placement: .automatic) {
+                Spacer()
+            }
+            ToolbarItem(placement: .primaryAction) {
+                toolbarTrailingControls
+            }
+        }
+    }
+
+    private var toolbarBrandAndTabs: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 8) {
+                Image(nsImage: BrandIcon.appIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 22, height: 22)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text("PrismWheel")
+                    .font(.system(size: 14, weight: .semibold))
+                    .tracking(-0.2)
+                    .foregroundStyle(LGToken.inkPrimary)
+                    .lgGlassTextShadow()
+            }
+
+            HStack(spacing: 4) {
+                ForEach(EditorViewModel.EditorTab.allCases) { tab in
+                    let active = vm.selectedTab == tab
+                    Button {
+                        vm.selectedTab = tab
+                    } label: {
+                        Text(tab.title)
+                            .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                            .foregroundStyle(active ? Color.white : LGToken.inkSecondary)
+                            .padding(.horizontal, 14)
+                            .frame(height: LGToken.controlSM)
+                            .background(
+                                RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                                    .fill(active ? themeAccentColor.opacity(0.95) : Color.clear)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(
+                RoundedRectangle(cornerRadius: LGToken.radiusMD, style: .continuous)
+                    .fill(LGToken.segmentTrackFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: LGToken.radiusMD, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+            )
+        }
+        .fixedSize()
+    }
+
+    private var toolbarTrailingControls: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(AppLanguage.allCases, id: \.self) { lang in
+                    Button {
+                        L10n.current = lang
+                        vm.configuration.language = lang
+                        saveNow()
+                    } label: {
+                        if vm.configuration.language == lang {
+                            Label(lang.displayName, systemImage: "checkmark")
+                        } else {
+                            Text(lang.displayName)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "globe")
+                    Text(vm.configuration.language.shortLabel)
+                }
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(LGToken.inkPrimary)
+                .padding(.horizontal, 10)
+                .frame(height: LGToken.controlSM)
+                .background(
+                    RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                        .fill(LGToken.statusPillFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+                )
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(L10n.t("切换界面语言（简体中文 / English）", "Switch UI Language (English / 简体中文)"))
+
+            LGStatusPill(
+                text: vm.statusMessage ?? L10n.t("已自动生效", "Auto-saved"),
+                dotColor: LGToken.accentEmerald
+            )
+        }
+        .fixedSize()
+    }
+
     // MARK: - Tab 1: Visual 3-Level Style A Wheel Editor
 
     private var wheelEditorTab: some View {
-        HStack(spacing: 0) {
-            // Left: Profile sidebar with real App Icons
+        let filteredProfiles = vm.configuration.profiles.filter { profile in
+            let q = vm.profileSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if q.isEmpty { return true }
+            return profile.name.localizedCaseInsensitiveContains(q)
+                || profile.targetBundleIDs.contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+
+        return HStack(spacing: 0) {
+            // Left Column: Airy Profile Sidebar with Search Bar (reference mockup layout)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text(L10n.t("场景轮盘", "Profiles"))
-                        .font(.headline)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(LGToken.inkPrimary)
                     Spacer()
                     addProfileMenuButton
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
 
-                Divider()
+                // Search bar (reference mockup)
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(LGToken.inkTertiary)
+                    TextField(L10n.t("搜索场景", "Search profiles"), text: $vm.profileSearchText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(LGToken.inkPrimary)
+                    if !vm.profileSearchText.isEmpty {
+                        Button {
+                            vm.profileSearchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(LGToken.inkTertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .frame(height: LGToken.controlSM)
+                .background(
+                    RoundedRectangle(cornerRadius: LGToken.radiusXS, style: .continuous)
+                        .fill(LGToken.inputFieldFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: LGToken.radiusXS, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                )
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
 
                 ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(vm.configuration.profiles) { profile in
+                    LazyVStack(spacing: 4) {
+                        ForEach(filteredProfiles) { profile in
                             profileSidebarRow(profile)
+                                .onDrag {
+                                    vm.draggingProfileID = profile.id
+                                    return NSItemProvider(object: profile.id.uuidString as NSString)
+                                }
+                                .onDrop(
+                                    of: [UTType.text],
+                                    delegate: ProfileRowDropDelegate(
+                                        targetProfileID: profile.id,
+                                        vm: vm,
+                                        onCommit: { saveNow() }
+                                    )
+                                )
                         }
                     }
-                    .padding(10)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
                 }
 
-                Divider()
+                LGHairlineDivider(horizontalInset: 10)
 
-                // Bottom bar ONLY for actions on the currently selected profile (no duplicate Add menu!)
+                // Quiet Bottom Bar: Local contrast micro-pills floating over crystal-clear lower glass
                 HStack(spacing: 8) {
+                    Button {
+                        vm.selectedTab = .trigger
+                    } label: {
+                        Label(L10n.t("设置", "Settings"), systemImage: "gearshape")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.94))
+                            .lgGlassTextShadow()
+                            .padding(.horizontal, 10)
+                            .frame(height: 26)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(LGToken.prussianObsidian.opacity(0.68))
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                            )
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer()
+
                     if let idx = currentProfileIndex {
                         let currentProfile = vm.configuration.profiles[idx]
-                        Menu {
-                            Button(L10n.t("导出为模板文件 (.json)...", "Export Template (.json)...")) {
-                                exportSingleTemplate(profile: currentProfile)
-                            }
-                            Button(L10n.t("复制社区投稿 JSON", "Copy Community JSON")) {
-                                copyCommunitySubmissionJSON(profile: currentProfile)
-                            }
-                            Divider()
-                            Button(L10n.t("复制一份当前轮盘", "Duplicate Profile")) {
-                                duplicateProfile(currentProfile)
-                            }
-                        } label: {
-                            Label(L10n.t("分享 / 复制", "Share / Copy"), systemImage: "square.and.arrow.up")
-                                .font(.caption)
-                        }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
-
-                        Spacer()
-
-                        if vm.configuration.profiles.count > 1 && !currentProfile.isGlobalDefault {
-                            Button(role: .destructive) {
-                                deleteCurrentProfile(at: idx)
+                        HStack(spacing: 8) {
+                            Menu {
+                                Button(L10n.t("导出当前轮盘模板 (.json)...", "Export Profile Template (.json)...")) {
+                                    exportSingleTemplate(profile: currentProfile)
+                                }
+                                Button(L10n.t("复制社区投稿 JSON", "Copy Community JSON")) {
+                                    copyCommunitySubmissionJSON(profile: currentProfile)
+                                }
+                                Button(L10n.t("复制一份当前轮盘", "Duplicate Profile")) {
+                                    duplicateProfile(currentProfile)
+                                }
+                                Divider()
+                                Button(L10n.t("完整备份全部配置 (.json)...", "Export Full Backup (.json)...")) {
+                                    exportJSON()
+                                }
+                                Button(L10n.t("从备份恢复全部配置...", "Restore Full Backup...")) {
+                                    importJSON()
+                                }
                             } label: {
-                                Image(systemName: "trash")
-                                    .font(.caption)
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.92))
                             }
-                            .help("删除当前场景轮盘")
-                            .buttonStyle(.borderless)
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                            .help(L10n.t("分享 / 复制当前场景轮盘", "Share / Duplicate Profile"))
+
+                            if vm.configuration.profiles.count > 1 && !currentProfile.isGlobalDefault {
+                                Button(role: .destructive) {
+                                    deleteCurrentProfile(at: idx)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundStyle(Color(red: 1.0, green: 0.58, blue: 0.56))
+                                }
+                                .help(L10n.t("删除当前场景轮盘", "Delete Current Profile"))
+                                .buttonStyle(.borderless)
+                            }
                         }
+                        .padding(.horizontal, 9)
+                        .frame(height: 26)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(LGToken.prussianObsidian.opacity(0.68))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                        )
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
             }
-            .frame(width: 220)
+            .frame(width: 214)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+            .background(
+                LinearGradient(
+                    colors: [
+                        LGToken.prussianObsidian.opacity(0.42),
+                        LGToken.prussianObsidian.opacity(0.24),
+                        LGToken.prussianObsidian.opacity(0.05)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
 
-            Divider()
+            Rectangle()
+                .fill(LGToken.hairlineDivider)
+                .frame(width: 0.5)
 
-            // Center: Style A Interactive Radial Wheel Canvas (Level 1 / Level 2 / Level 3)
+            // Center Column: Spacious Canvas Header + Heroic Radial Wheel + Floating Pill Dock
             if let profileIndex = currentProfileIndex {
                 let currentLevel = vm.editingSubmenuPath.count + 1 // 1, 2, or 3
                 let activeItems = itemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath)
+                let profile = vm.configuration.profiles[profileIndex]
+                let conflict = higherPriorityConflict(for: profileIndex)
 
                 VStack(spacing: 12) {
-                    if vm.editingSubmenuPath.isEmpty {
-                        profileHeader(profileIndex: profileIndex)
-                    } else {
-                        breadcrumbHeader(profileIndex: profileIndex)
-                    }
+                    // Single-line Minimal Canvas Header (reference mockup: Breadcrumb left | Undo/Redo + Preview right)
+                    HStack(spacing: 8) {
+                        if vm.editingSubmenuPath.isEmpty {
+                            HStack(spacing: 6) {
+                                Text(profile.name)
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(LGToken.inkPrimary)
+                                Text("/")
+                                    .foregroundStyle(LGToken.inkTertiary)
+                                Text(L10n.t("主轮盘", "Main Wheel"))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(LGToken.inkSecondary)
 
+                                Button {
+                                    vm.showProfileSettingsPopover.toggle()
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "slider.horizontal.3")
+                                            .font(.system(size: 11, weight: .medium))
+                                        if conflict != nil {
+                                            Circle()
+                                                .fill(LGToken.accentAmber)
+                                                .frame(width: 6, height: 6)
+                                        }
+                                    }
+                                    .foregroundStyle(conflict != nil ? LGToken.accentAmber : LGToken.inkSecondary)
+                                    .padding(.horizontal, 7)
+                                    .frame(height: 24)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(Color.white.opacity(0.07))
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .help(L10n.t("配置场景名称、绑定应用与优先级", "Edit profile name, bound apps & priority"))
+                                .popover(isPresented: $vm.showProfileSettingsPopover, arrowEdge: .bottom) {
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        Text(L10n.t("场景轮盘属性", "Profile Settings"))
+                                            .font(.system(size: 13, weight: .semibold))
+                                        profileHeader(profileIndex: profileIndex)
+                                    }
+                                    .padding(14)
+                                    .frame(width: 340)
+                                }
+                            }
+                        } else {
+                            breadcrumbHeader(profileIndex: profileIndex)
+                        }
+
+                        Spacer()
+
+                        HStack(spacing: 6) {
+                            Button {
+                                if vm.undo() { onSave(vm.configuration) }
+                            } label: {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .iconCircle))
+                            .help(L10n.t("撤销 (⌘Z)", "Undo (⌘Z)"))
+                            .disabled(!vm.canUndo)
+
+                            Button {
+                                if vm.redo() { onSave(vm.configuration) }
+                            } label: {
+                                Image(systemName: "arrow.uturn.forward")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .iconCircle))
+                            .help(L10n.t("重做 (⇧⌘Z)", "Redo (⇧⌘Z)"))
+                            .disabled(!vm.canRedo)
+
+                            Rectangle()
+                                .fill(LGToken.hairlineDivider)
+                                .frame(width: 0.5, height: 16)
+                                .padding(.horizontal, 2)
+
+                            Button {
+                                saveNow()
+                                onPreviewWheel(profile)
+                            } label: {
+                                Label(L10n.t("预览", "Preview"), systemImage: "play.fill")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .lgGlassTextShadow()
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .prussianAccent, compact: true, accentHex: themeAccentHex))
+                            .help(L10n.t("在屏幕中央实时预览并试滑当前轮盘", "Preview and test this wheel live in screen center"))
+                        }
+                    }
+                    .padding(.horizontal, 4)
+
+                    // Heroic Interactive Radial Wheel Canvas (generous breathing room)
                     styleARadialEditorCanvas(
                         profileIndex: profileIndex,
                         currentLevel: currentLevel,
                         items: activeItems
                     )
-
-                    // Bottom action bar for current level
-                    HStack(spacing: 8) {
-                        Button {
-                            batchAddApps(profileIndex: profileIndex)
-                        } label: {
-                            Label(L10n.t("批量选 App", "Add Apps"), systemImage: "square.grid.2x2.fill")
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(activeItems.count >= 12)
-
-                        if currentLevel < 3 {
-                            if let selIdx = currentActiveItemIndex(in: activeItems),
-                               selIdx < activeItems.count
-                            {
-                                let selectedItem = activeItems[selIdx]
-                                if selectedItem.isStaticSubmenu {
-                                    Button {
-                                        enterSubmenu(parentItem: selectedItem)
-                                    } label: {
-                                        Label(L10n.t("进入「\(selectedItem.title)」", "Open \"\(selectedItem.title)\""), systemImage: "arrow.right.circle.fill")
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                } else {
-                                    Button {
-                                        convertSelectedToSubmenu(profileIndex: profileIndex, itemIndex: selIdx)
-                                    } label: {
-                                        Label(
-                                            L10n.t(
-                                                "为选中项建\(currentLevel == 1 ? "二级" : "三级")分组",
-                                                "Make Level-\(currentLevel + 1) Group"
-                                            ),
-                                            systemImage: "folder.badge.plus"
-                                        )
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
-                            }
-                        }
-
-                        Button {
-                            addSlice(profileIndex: profileIndex)
-                        } label: {
-                            Label(L10n.t("添加扇区", "Add Slice"), systemImage: "plus.circle")
-                        }
-                        .disabled(activeItems.count >= 12)
-
-                        if let itemIdx = currentActiveItemIndex(in: activeItems) {
-                            Divider().frame(height: 16)
-
-                            Button {
-                                moveSlice(profileIndex: profileIndex, from: itemIdx, delta: -1)
-                            } label: {
-                                Image(systemName: "arrow.left")
-                            }
-                            .help("前移扇区")
-                            .disabled(itemIdx == 0)
-
-                            Button {
-                                moveSlice(profileIndex: profileIndex, from: itemIdx, delta: 1)
-                            } label: {
-                                Image(systemName: "arrow.right")
-                            }
-                            .help("后移扇区")
-                            .disabled(itemIdx >= activeItems.count - 1)
-
-                            Button(role: .destructive) {
-                                removeSlice(profileIndex: profileIndex, at: itemIdx)
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .help(currentLevel == 1 ? "删除选中扇区 (可 ⌘Z 撤销)" : "删除选中子项（删空将自动移除此分组，可 ⌘Z 撤销）")
-                            .disabled(currentLevel == 1 && activeItems.count <= 2)
+                    .frame(maxHeight: .infinity)
+                    .onExitCommand {
+                        if !vm.editingSubmenuPath.isEmpty {
+                            navigateUpOneLevel(profileIndex: profileIndex)
                         }
                     }
 
-                    Text(
-                        currentLevel == 1
-                            ? L10n.t(
-                                "直接按住拖拽任意扇区到其他位置即可调换顺序；选中某扇区点「为选中项建二级分组」即可在它下面建子轮盘；双击带 ▸ 进入编辑。",
-                                "Drag any slice to reorder; click \"Make Level-2 Group\" to create a submenu arc; double-click items with ▸ to enter."
-                            )
-                            : L10n.t(
-                                "第 \(currentLevel) 级弯月弧带：可直接拖拽扇区调序、点「批量选 App」多选加入，点中心圆返回上一级。",
-                                "Level-\(currentLevel) Arc: Drag slices to reorder, batch-add apps, or click the center hub to go back."
-                            )
+                    // Floating Capsule Action Dock (reference mockup floating bottom pill!)
+                    floatingCanvasActionDock(
+                        profileIndex: profileIndex,
+                        currentLevel: currentLevel,
+                        activeItems: activeItems
                     )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
-
-                    Spacer(minLength: 0)
                 }
-                .padding(16)
-                .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                Divider()
+                Rectangle()
+                    .fill(LGToken.hairlineDivider)
+                    .frame(width: 0.5)
 
-                // Right: Full Inspector for Level 1, Level 2, or Level 3 item
+                // Right Column: Clean Segmented Inspector (Action | Appearance)
                 if let itemIdx = currentActiveItemIndex(in: activeItems),
                    let itemBinding = bindingForItem(profileIndex: profileIndex, path: vm.editingSubmenuPath, itemIndex: itemIdx)
                 {
                     sliceInspector(
                         itemBinding: itemBinding,
                         itemIndex: itemIdx,
-                        currentLevel: currentLevel
+                        currentLevel: currentLevel,
+                        profileIndex: profileIndex
                     )
-                    .frame(width: 365)
+                    .frame(width: 328)
                     .frame(maxHeight: .infinity, alignment: .top)
+                    .background(
+                        LinearGradient(
+                            colors: [
+                                LGToken.prussianObsidian.opacity(0.36),
+                                LGToken.prussianObsidian.opacity(0.18),
+                                LGToken.prussianObsidian.opacity(0.04)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
                 } else {
-                    ContentUnavailableView("请点击左侧扇区", systemImage: "cursorarrow.click")
-                        .frame(width: 365)
+                    ContentUnavailableView(L10n.t("请点击轮盘扇区", "Select a Slice"), systemImage: "cursorarrow.click")
+                        .frame(width: 328)
                         .frame(maxHeight: .infinity)
                 }
             } else {
-                ContentUnavailableView("暂无轮盘配置", systemImage: "circle.hexagongrid")
+                ContentUnavailableView(L10n.t("暂无轮盘配置", "No Profiles"), systemImage: "circle.hexagongrid")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    /// Floating glass pill dock below the radial wheel (clean single-capsule grouping per reference mockup).
+    @ViewBuilder
+    private func floatingCanvasActionDock(
+        profileIndex: Int,
+        currentLevel: Int,
+        activeItems: [WheelItem]
+    ) -> some View {
+        let selIdx = currentActiveItemIndex(in: activeItems)
+        let selectedItem = selIdx.flatMap { $0 < activeItems.count ? activeItems[$0] : nil }
+        let pill = Capsule(style: .continuous)
+
+        HStack(spacing: 2) {
+            dockButton(
+                title: L10n.t("添加扇区", "Add"),
+                systemImage: "plus.circle",
+                disabled: activeItems.count >= 12
+            ) {
+                addSlice(profileIndex: profileIndex)
+            }
+
+            dockSeparator
+
+            if currentLevel < 3, let idx = selIdx, let item = selectedItem {
+                if item.isStaticSubmenu {
+                    dockButton(
+                        title: L10n.t("进入分组", "Open"),
+                        systemImage: "arrow.right.circle.fill",
+                        tint: themeAccentHighlight
+                    ) {
+                        enterSubmenu(parentItem: item)
+                    }
+                } else {
+                    dockButton(
+                        title: L10n.t("建组", "Group"),
+                        systemImage: "square.stack.3d.up"
+                    ) {
+                        convertSelectedToSubmenu(profileIndex: profileIndex, itemIndex: idx)
+                    }
+                }
+                dockSeparator
+            }
+
+            dockButton(
+                title: L10n.t("选 App", "Apps"),
+                systemImage: "square.grid.2x2",
+                disabled: activeItems.count >= 12
+            ) {
+                batchAddApps(profileIndex: profileIndex)
+            }
+
+            if let idx = selIdx {
+                dockSeparator
+
+                Button {
+                    moveSlice(profileIndex: profileIndex, from: idx, delta: -1)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 24, height: 28)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(idx == 0 ? Color.white.opacity(0.32) : Color.white.opacity(0.95))
+                .disabled(idx == 0)
+                .help(L10n.t("前移扇区", "Move Left"))
+
+                Button {
+                    moveSlice(profileIndex: profileIndex, from: idx, delta: 1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 24, height: 28)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(idx >= activeItems.count - 1 ? Color.white.opacity(0.32) : Color.white.opacity(0.95))
+                .disabled(idx >= activeItems.count - 1)
+                .help(L10n.t("后移扇区", "Move Right"))
+
+                dockSeparator
+
+                dockButton(
+                    title: L10n.t("删除", "Delete"),
+                    systemImage: "trash",
+                    tint: (currentLevel == 1 && activeItems.count <= 2) ? Color.white.opacity(0.32) : Color(red: 1.0, green: 0.58, blue: 0.56),
+                    disabled: currentLevel == 1 && activeItems.count <= 2
+                ) {
+                    removeSlice(profileIndex: profileIndex, at: idx)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background {
+            ZStack {
+                pill.fill(.ultraThinMaterial)
+                pill.fill(
+                    LinearGradient(
+                        colors: [
+                            LGToken.prussianObsidian.opacity(0.86),
+                            LGToken.prussianDeep.opacity(0.82)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            }
+        }
+        .overlay(pill.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75))
+        .shadow(color: LGToken.prussianObsidian.opacity(0.48), radius: 14, y: 5)
+    }
+
+    private var dockSeparator: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.16))
+            .frame(width: 0.5, height: 16)
+            .padding(.horizontal, 4)
+    }
+
+    private func dockButton(
+        title: String,
+        systemImage: String,
+        tint: Color = Color.white.opacity(0.95),
+        disabled: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(disabled ? Color.white.opacity(0.36) : tint)
+            .lgGlassTextShadow()
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
     }
 
     // MARK: - Breadcrumb Header (Supports Level 1 -> Level 2 -> Level 3!)
@@ -517,6 +886,8 @@ struct EditorWindowView: View {
     private func profileSidebarRow(_ profile: WheelProfile) -> some View {
         let isSelected = (profile.id == vm.selectedProfileID) || (vm.selectedProfileID == nil && profile.id == vm.configuration.profiles.first?.id)
         let appImg = primaryAppIcon(for: profile)
+        let rowIdx = vm.configuration.profiles.firstIndex(where: { $0.id == profile.id })
+        let conflict = rowIdx.flatMap { higherPriorityConflict(for: $0) }
 
         Button {
             vm.selectedProfileID = profile.id
@@ -541,7 +912,7 @@ struct EditorWindowView: View {
                 } else {
                     Image(systemName: "app.fill")
                         .font(.system(size: 18))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(isSelected ? themeAccentColor : Color.secondary)
                         .frame(width: 26, height: 26)
                 }
 
@@ -549,18 +920,33 @@ struct EditorWindowView: View {
                     HStack(spacing: 5) {
                         Text(profile.name)
                             .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(Color.white.opacity(0.95))
+                            .lgGlassTextShadow()
                             .lineLimit(1)
                         if profile.isGlobalDefault {
-                            Text("默认")
-                                .font(.caption2)
+                            Text(L10n.t("默认", "Default"))
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(Color.white.opacity(0.92))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
-                                .background(Capsule().fill(.tint.opacity(0.18)))
+                                .background(Capsule().fill(themeAccentColor.opacity(0.55)))
+                        } else if let conflict {
+                            Text(L10n.t("被覆盖", "Shadowed"))
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(LGToken.accentAmber)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(LGToken.accentAmber.opacity(0.20)))
+                                .help(L10n.t(
+                                    "「\(conflict.bundleID)」已被上方的「\(conflict.winnerName)」优先匹配，拖拽到上方或右键置顶即可生效",
+                                    "\"\(conflict.bundleID)\" is shadowed by \"\(conflict.winnerName)\" above. Drag higher or right-click to promote."
+                                ))
                         }
                     }
-                    Text(profile.isGlobalDefault ? "所有未匹配应用" : (profile.targetBundleIDs.first ?? "未绑定 App"))
+                    Text(profile.isGlobalDefault ? L10n.t("所有未匹配应用", "All unmatched apps") : (profile.targetBundleIDs.first ?? L10n.t("未绑定 App", "No app bound")))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.white.opacity(0.72))
+                        .lgGlassTextShadow()
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -568,27 +954,49 @@ struct EditorWindowView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+                RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                    .fill(isSelected ? themeAccentColor.opacity(0.38) : LGToken.prussianObsidian.opacity(0.18))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                    .strokeBorder(isSelected ? themeAccentHighlight.opacity(0.65) : Color.white.opacity(0.05), lineWidth: 0.75)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("复制一份") {
+            if let idx = rowIdx {
+                if conflict != nil || (!profile.isGlobalDefault && idx > 1) {
+                    Button(L10n.t("置顶优先匹配", "Promote to Top Priority")) {
+                        promoteProfilePriority(profileIndex: idx)
+                    }
+                }
+                if idx > 0 {
+                    Button(L10n.t("上移一层", "Move Up")) {
+                        moveProfile(from: idx, delta: -1)
+                    }
+                }
+                if idx < vm.configuration.profiles.count - 1 {
+                    Button(L10n.t("下移一层", "Move Down")) {
+                        moveProfile(from: idx, delta: 1)
+                    }
+                }
+                Divider()
+            }
+            Button(L10n.t("复制一份", "Duplicate")) {
                 duplicateProfile(profile)
             }
-            Button("导出分享模板 (.json)...") {
+            Button(L10n.t("导出分享模板 (.json)...", "Export Template (.json)...")) {
                 exportSingleTemplate(profile: profile)
             }
-            Button("复制社区投稿 JSON") {
+            Button(L10n.t("复制社区投稿 JSON", "Copy Community JSON")) {
                 copyCommunitySubmissionJSON(profile: profile)
             }
             if !profile.isGlobalDefault && vm.configuration.profiles.count > 1,
-               let idx = vm.configuration.profiles.firstIndex(where: { $0.id == profile.id })
+               let idx = rowIdx
             {
                 Divider()
-                Button("删除此轮盘", role: .destructive) {
+                Button(L10n.t("删除此轮盘", "Delete Profile"), role: .destructive) {
                     deleteCurrentProfile(at: idx)
                 }
             }
@@ -686,43 +1094,101 @@ struct EditorWindowView: View {
         let profile = vm.configuration.profiles[profileIndex]
         let count = max(1, items.count)
         let step = 360.0 / Double(count)
-        let rIn: CGFloat = 46
-        let rOut: CGFloat = 146
+        let rIn: CGFloat = 52
+        let rOut: CGFloat = 164
         let rMid: Double = Double(rIn + rOut) / 2.0
         let selectedIdx = currentActiveItemIndex(in: items)
         let centerAppIcon = currentLevel == 1 ? primaryAppIcon(for: profile) : nil
         let parentTitle = breadcrumbTitles(profileIndex: profileIndex, path: vm.editingSubmenuPath).last
 
         return ZStack {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            // Open Crystal Stage (NO Glass-on-Glass! Lets the window's unified Prussian -> Crystal-Clear bottom shine straight through!)
+            RoundedRectangle(cornerRadius: LGToken.radius2XL, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: currentLevel == 1
-                            ? [Color.blue.opacity(0.11), Color.purple.opacity(0.09), Color.cyan.opacity(0.11)]
-                            : (currentLevel == 2
-                                ? [Color.indigo.opacity(0.13), Color.cyan.opacity(0.12), Color.teal.opacity(0.10)]
-                                : [Color.purple.opacity(0.14), Color.pink.opacity(0.10), Color.orange.opacity(0.09)]),
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                        colors: [
+                            LGToken.prussianObsidian.opacity(0.26),
+                            LGToken.prussianCore.opacity(0.08),
+                            Color.clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
                 )
+                .overlay(
+                    RoundedRectangle(cornerRadius: LGToken.radius2XL, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.14),
+                                    Color.white.opacity(0.05),
+                                    Color.white.opacity(0.10)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.5
+                        )
+                )
+                .allowsHitTesting(false)
 
-            // LAYER 0: Pure Liquid Glass background disc (strictly behind Layer 1 foreground!)
+            // LAYER 0: Pure Liquid Glass background disc (strictly native analytic Circle!)
+            let wheelClarity = vm.configuration.appearance.glassClarity
+            let wheelTopHex = vm.configuration.appearance.gradientTopHex
+            let wheelBottomHex = vm.configuration.appearance.gradientBottomHex
             Group {
                 if #available(macOS 26.0, *) {
                     GlassEffectContainer(spacing: 16) {
-                        Circle()
-                            .fill(Color.clear)
-                            .frame(width: rOut * 2, height: rOut * 2)
-                            .glassEffect(vm.configuration.appearance.glassStyle == .clear ? .clear : .regular, in: Circle())
-                            .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
+                        ZStack {
+                            Circle()
+                                .fill(Color.clear)
+                                .frame(width: rOut * 2, height: rOut * 2)
+                                .glassEffect(.clear, in: Circle())
+                            Circle()
+                                .fill(
+                                    LinearGradient(
+                                        stops: LGToken.prussianFeatherStops(
+                                            topHex: wheelTopHex,
+                                            bottomHex: wheelBottomHex,
+                                            startOpacity: 0.80,
+                                            floorOpacity: wheelClarity.wheelFloorOpacity,
+                                            anchorFraction: 0.20,
+                                            featherFraction: 0.68,
+                                            steepness: wheelClarity.steepness
+                                        ),
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(width: rOut * 2, height: rOut * 2)
+                        }
+                        .shadow(color: LGToken.prussianObsidian.opacity(0.42), radius: 16, y: 6)
                     }
                 } else {
-                    Circle()
-                        .fill(vm.configuration.appearance.glassStyle == .clear ? .ultraThinMaterial : .regularMaterial)
-                        .frame(width: rOut * 2, height: rOut * 2)
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.48), lineWidth: 0.75))
-                        .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
+                    ZStack {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    stops: LGToken.prussianFeatherStops(
+                                        topHex: wheelTopHex,
+                                        bottomHex: wheelBottomHex,
+                                        startOpacity: 0.80,
+                                        floorOpacity: wheelClarity.wheelFloorOpacity,
+                                        anchorFraction: 0.20,
+                                        featherFraction: 0.68,
+                                        steepness: wheelClarity.steepness
+                                    ),
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        Circle()
+                            .strokeBorder(LGToken.windowTopLitGradient, lineWidth: 0.75)
+                    }
+                    .frame(width: rOut * 2, height: rOut * 2)
+                    .shadow(color: LGToken.prussianObsidian.opacity(0.36), radius: 14, y: 5)
                 }
             }
             .allowsHitTesting(false)
@@ -799,13 +1265,15 @@ struct EditorWindowView: View {
                         }
                         Text(item.title)
                             .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.white.opacity(0.96))
+                            .lgGlassTextShadow()
                             .lineLimit(1)
                             .frame(maxWidth: 68)
                         if let badge = shortActionBadge(for: item.action) {
                             Text(badge)
                                 .font(.system(size: 8.5, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.white.opacity(0.76))
+                                .lgGlassTextShadow()
                                 .lineLimit(1)
                         }
                     }
@@ -821,6 +1289,42 @@ struct EditorWindowView: View {
                     .onTapGesture(count: 1) {
                         vm.selectedItemID = item.id
                         vm.sliceHotkeyRecorder.stop()
+                    }
+                    .contextMenu {
+                        if currentLevel < 3 {
+                            if item.isStaticSubmenu {
+                                Button(L10n.t("进入第 \(currentLevel + 1) 级子分组", "Open Level-\(currentLevel + 1) Group")) {
+                                    enterSubmenu(parentItem: item)
+                                }
+                            } else {
+                                Button(L10n.t("转换为第 \(currentLevel + 1) 级子分组", "Convert to Level-\(currentLevel + 1) Group")) {
+                                    convertSelectedToSubmenu(profileIndex: profileIndex, itemIndex: idx)
+                                }
+                            }
+                        }
+                        if !item.isSubmenu {
+                            Button(L10n.t("测试执行", "Test Action")) {
+                                onTestAction(item)
+                            }
+                        }
+                        Button(L10n.t("复制扇区", "Duplicate Slice")) {
+                            duplicateSlice(profileIndex: profileIndex, at: idx)
+                        }
+                        .disabled(items.count >= 12)
+                        Divider()
+                        Button(L10n.t("前移扇区", "Move Left")) {
+                            moveSlice(profileIndex: profileIndex, from: idx, delta: -1)
+                        }
+                        .disabled(idx == 0)
+                        Button(L10n.t("后移扇区", "Move Right")) {
+                            moveSlice(profileIndex: profileIndex, from: idx, delta: 1)
+                        }
+                        .disabled(idx >= items.count - 1)
+                        Divider()
+                        Button(L10n.t("删除扇区", "Delete Slice"), role: .destructive) {
+                            removeSlice(profileIndex: profileIndex, at: idx)
+                        }
+                        .disabled(currentLevel == 1 && items.count <= 2)
                     }
                     .gesture(
                         DragGesture(minimumDistance: 10)
@@ -876,18 +1380,21 @@ struct EditorWindowView: View {
                     ZStack {
                         Circle()
                             .fill(.ultraThinMaterial)
+                        Circle()
+                            .fill(LGToken.prussianObsidian.opacity(0.42))
 
                         if let parentTitle {
                             VStack(spacing: 2) {
                                 Image(systemName: "chevron.backward")
                                     .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.tint)
+                                    .foregroundStyle(Color(red: 0.48, green: 0.72, blue: 1.0))
                                 Text(parentTitle)
                                     .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color.white.opacity(0.95))
                                     .lineLimit(1)
                                 Text("返回第 \(currentLevel - 1) 级")
                                     .font(.system(size: 8.5))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.white.opacity(0.72))
                             }
                             .padding(.horizontal, 6)
                         } else if let centerAppIcon {
@@ -907,7 +1414,8 @@ struct EditorWindowView: View {
                                     .frame(width: 36, height: 36)
                                 Text("全局")
                                     .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.white.opacity(0.86))
+                                    .lgGlassTextShadow()
                             }
                         }
                     }
@@ -926,7 +1434,7 @@ struct EditorWindowView: View {
             }
             .zIndex(1)
         }
-        .frame(height: 365)
+        .frame(minHeight: 400)
     }
 
     @ViewBuilder
@@ -981,75 +1489,189 @@ struct EditorWindowView: View {
     private func sliceInspector(
         itemBinding: Binding<WheelItem>,
         itemIndex: Int,
-        currentLevel: Int
+        currentLevel: Int,
+        profileIndex: Int
     ) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                // Header: Icon badge + "扇区设置" + Test Action
                 HStack(spacing: 10) {
                     editorSliceIconView(for: itemBinding.wrappedValue, isSelected: true)
                         .frame(width: 34, height: 34)
-                        .background(Circle().fill(Color.accentColor.opacity(0.12)))
+                        .background(
+                            RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                                .fill(themeAccentColor.opacity(0.32))
+                        )
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("第 \(currentLevel) 级 · 扇区 #\(itemIndex + 1)")
-                            .font(.headline)
-                        Text(itemBinding.wrappedValue.action.kindLabel)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(L10n.t("扇区设置", "Slice Inspector"))
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(LGToken.inkPrimary)
+                        Text(L10n.t("第 \(currentLevel) 级 · 扇区 #\(itemIndex + 1)", "Level \(currentLevel) · Slice #\(itemIndex + 1)"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(LGToken.inkSecondary)
                     }
                     Spacer()
                     if !itemBinding.wrappedValue.isSubmenu {
                         Button {
                             onTestAction(itemBinding.wrappedValue)
                         } label: {
-                            Label("试跑", systemImage: "play.fill")
-                                .font(.caption)
+                            Label(L10n.t("测试", "Test"), systemImage: "play.fill")
+                                .font(.system(size: 11.5, weight: .semibold))
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .help("立即测试执行该扇区动作")
+                        .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+                        .help(L10n.t("立即测试执行该扇区动作", "Run this slice action immediately"))
                     }
                 }
 
-                GroupBox("功能与快捷键设置") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("名称")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, alignment: .leading)
-                            TextField("扇区显示标题", text: itemBinding.title)
-                                .textFieldStyle(.roundedBorder)
+                // Segmented Sub-Tabs: Action | Appearance (follows theme accent color!)
+                HStack(spacing: 3) {
+                    ForEach(EditorViewModel.InspectorTab.allCases) { subTab in
+                        let isSelected = vm.inspectorTab == subTab
+                        Button {
+                            vm.inspectorTab = subTab
+                        } label: {
+                            Text(subTab.title)
+                                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                .foregroundStyle(isSelected ? Color.white : LGToken.inkSecondary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: LGToken.controlSM)
+                                .background(
+                                    RoundedRectangle(cornerRadius: LGToken.radiusXS, style: .continuous)
+                                        .fill(isSelected ? themeAccentColor.opacity(0.90) : Color.clear)
+                                )
                         }
-
-                        HStack {
-                            Text("功能")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, alignment: .leading)
-                            actionTypePicker(binding: itemBinding.action, allowSubmenu: currentLevel < 3)
-                                .labelsHidden()
-                        }
-
-                        Divider()
-
-                        actionDetailEditor(
-                            binding: itemBinding.action,
-                            itemBinding: itemBinding,
-                            currentLevel: currentLevel
-                        )
+                        .buttonStyle(.plain)
                     }
-                    .padding(6)
                 }
+                .padding(3)
+                .background(
+                    RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                        .fill(LGToken.segmentTrackFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                )
 
-                GroupBox("扇区图标与高亮色") {
-                    AppleIconColorPickerView(
-                        icon: itemBinding.icon,
-                        tintHex: itemBinding.tintHex,
-                        state: vm.iconColorPickerState
-                    ) {
-                        pickAppIcon(for: itemBinding)
+                if vm.inspectorTab == .action {
+                    // Single-layer Inset Card for Action Settings (No Glass-on-Glass)
+                    LGInsetCard(cornerRadius: LGToken.radiusLG, padding: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 10) {
+                                Text(L10n.t("名称", "Name"))
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(LGToken.inkSecondary)
+                                    .frame(width: 40, alignment: .leading)
+                                TextField(L10n.t("扇区显示标题", "Slice Title"), text: itemBinding.title)
+                                    .textFieldStyle(.roundedBorder)
+                            }
+
+                            HStack(spacing: 10) {
+                                Text(L10n.t("类型", "Type"))
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(LGToken.inkSecondary)
+                                    .frame(width: 40, alignment: .leading)
+                                actionTypePicker(binding: itemBinding.action, allowSubmenu: currentLevel < 3)
+                                    .labelsHidden()
+                            }
+
+                            LGHairlineDivider(horizontalInset: 0)
+
+                            actionDetailEditor(
+                                binding: itemBinding.action,
+                                itemBinding: itemBinding,
+                                currentLevel: currentLevel
+                            )
+                        }
                     }
-                    .padding(6)
+
+                    // Quick shortcut card to jump to Appearance or More Options (matches reference mockup)
+                    LGInsetCard(cornerRadius: LGToken.radiusLG, padding: 12) {
+                        VStack(spacing: 10) {
+                            Button {
+                                vm.inspectorTab = .appearance
+                            } label: {
+                                HStack {
+                                    Label(L10n.t("图标与颜色", "Icon & Color"), systemImage: "photo.on.rectangle.angled")
+                                        .font(.system(size: 12.5, weight: .medium))
+                                        .foregroundStyle(LGToken.inkPrimary)
+                                    Spacer()
+                                    if let hex = itemBinding.wrappedValue.tintHex, let c = Color(hex: hex) {
+                                        Circle()
+                                            .fill(c)
+                                            .frame(width: 12, height: 12)
+                                    }
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(LGToken.inkTertiary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            LGHairlineDivider(horizontalInset: 0)
+
+                            DisclosureGroup(isExpanded: $vm.showMoreSliceOptions) {
+                                let currentList = itemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 8) {
+                                        Button {
+                                            duplicateSlice(profileIndex: profileIndex, at: itemIndex)
+                                        } label: {
+                                            Label(L10n.t("复制扇区", "Duplicate"), systemImage: "doc.on.doc")
+                                                .font(.system(size: 11.5, weight: .medium))
+                                        }
+                                        .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+                                        .disabled(currentList.count >= 12)
+
+                                        if currentLevel < 3 && !itemBinding.wrappedValue.isStaticSubmenu {
+                                            Button {
+                                                convertSelectedToSubmenu(profileIndex: profileIndex, itemIndex: itemIndex)
+                                            } label: {
+                                                Label(
+                                                    L10n.t("建第 \(currentLevel + 1) 级分组", "Make Group"),
+                                                    systemImage: "folder.badge.plus"
+                                                )
+                                                .font(.system(size: 11.5, weight: .medium))
+                                            }
+                                            .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+                                        }
+                                    }
+
+                                    Button(role: .destructive) {
+                                        removeSlice(profileIndex: profileIndex, at: itemIndex)
+                                    } label: {
+                                        let labelText: String = {
+                                            if case .submenu(let subItems) = itemBinding.wrappedValue.action {
+                                                return L10n.t("删除此分组及 \(subItems.count) 个子项", "Delete Group (\(subItems.count) items)")
+                                            }
+                                            return L10n.t("删除此扇区", "Delete Slice")
+                                        }()
+                                        Label(labelText, systemImage: "trash")
+                                            .font(.system(size: 11.5, weight: .medium))
+                                    }
+                                    .buttonStyle(LGGlassButtonStyle(variant: .danger, compact: true))
+                                    .disabled(currentLevel == 1 && currentList.count <= 2)
+                                }
+                                .padding(.top, 8)
+                            } label: {
+                                Label(L10n.t("更多选项", "More Options"), systemImage: "slider.horizontal.3")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(LGToken.inkPrimary)
+                            }
+                        }
+                    }
+                } else {
+                    // Dedicated Appearance Tab: full uncluttered Icon & Color Picker!
+                    LGInsetCard(cornerRadius: LGToken.radiusLG, padding: 14) {
+                        AppleIconColorPickerView(
+                            icon: itemBinding.icon,
+                            tintHex: itemBinding.tintHex,
+                            state: vm.iconColorPickerState
+                        ) {
+                            pickAppIcon(for: itemBinding)
+                        }
+                    }
                 }
             }
             .padding(16)
@@ -1484,41 +2106,28 @@ struct EditorWindowView: View {
 
         case .submenu(let subItems):
             VStack(alignment: .leading, spacing: 10) {
-                Text("此分组当前包含 \(subItems.count) 个第 \(currentLevel + 1) 级弧带扇区。指针滑入此扇区即可立即在外圈绽放弯月玻璃弧带。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(L10n.t(
+                    "此分组当前包含 \(subItems.count) 个第 \(currentLevel + 1) 级弧带扇区。指针滑入此扇区即可立即在外圈绽放弯月玻璃弧带。",
+                    "This group contains \(subItems.count) Level-\(currentLevel + 1) arc slices. Glide into it to fan out the glass arc."
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
                 Button {
                     enterSubmenu(parentItem: itemBinding.wrappedValue)
                 } label: {
                     HStack {
                         Image(systemName: "circle.hexagongrid.fill")
-                        Text("进入「\(itemBinding.wrappedValue.title)」编辑第 \(currentLevel + 1) 级弧带")
+                        Text(L10n.t(
+                            "进入「\(itemBinding.wrappedValue.title)」编辑第 \(currentLevel + 1) 级弧带",
+                            "Edit \"\(itemBinding.wrappedValue.title)\" Level-\(currentLevel + 1) Arc"
+                        ))
                         Spacer()
                         Image(systemName: "chevron.right")
                     }
                     .padding(.vertical, 4)
                 }
                 .buttonStyle(.borderedProminent)
-
-                if let profileIndex = currentProfileIndex {
-                    let activeItems = itemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath)
-                    if let idx = activeItems.firstIndex(where: { $0.id == itemBinding.wrappedValue.id }) {
-                        Button(role: .destructive) {
-                            removeSlice(profileIndex: profileIndex, at: idx)
-                        } label: {
-                            HStack {
-                                Image(systemName: "trash")
-                                Text("删除此分组及全部 \(subItems.count) 个子项")
-                                Spacer()
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.red)
-                        .disabled(currentLevel == 1 && activeItems.count <= 2)
-                    }
-                }
             }
         }
     }
@@ -1736,236 +2345,529 @@ struct EditorWindowView: View {
         }
     }
 
-    // MARK: - Tab 2: Three Independent Device Trigger Cards + Liquid Glass Appearance
+    // MARK: - Tab 2: Three Independent Device Trigger Cards + Liquid Glass Appearance (Unified LGInsetCard Design)
 
     private var triggerAndAppearanceTab: some View {
-        Form {
-            // Card 1: Keyboard Trigger
-            Section {
-                Toggle(L10n.t("开启键盘呼出", "Enable Keyboard Trigger"), isOn: $vm.configuration.trigger.enableKeyboardTrigger)
-
-                if vm.configuration.trigger.enableKeyboardTrigger {
-                    Picker(L10n.t("键盘触发方式", "Keyboard Trigger Style"), selection: $vm.configuration.trigger.kind) {
-                        Text(L10n.t("单修饰键长按（推荐：长按 ⌘ 0.5 秒）", "Hold Single Modifier (Recommended: Hold ⌘ 0.5s)")).tag(TriggerKind.longPressModifier)
-                        Text(L10n.t("快速双击修饰键（如双击 ⌥ 立即弹出）", "Double-Tap Modifier (e.g. Double-Tap ⌥)")).tag(TriggerKind.doubleTapModifier)
-                        Text(L10n.t("组合快捷键（修饰键 + 主键）", "Key Combination (Modifier + Key)")).tag(TriggerKind.hotkeyCombo)
-                    }
-
-                    if vm.configuration.trigger.kind == .longPressModifier {
-                        Slider(
-                            value: Binding(
-                                get: { Double(vm.configuration.trigger.holdDurationMs) },
-                                set: { vm.configuration.trigger.holdDurationMs = Int($0) }
-                            ),
-                            in: 200...1500,
-                            step: 100
-                        ) {
-                            Text(String(format: L10n.t("长按时长：%.1f 秒", "Hold Duration: %.1fs"), Double(vm.configuration.trigger.holdDurationMs) / 1000.0))
-                        }
-
-                        modifierKeycapsRow(
-                            title: L10n.t("目标修饰键", "Modifier Key"),
-                            mask: $vm.configuration.trigger.modifiers
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // Card 1: Liquid Glass Appearance, 3-Tier Clarity & Custom Gradient Colors (Put upfront for instant delight!)
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        settingsCardHeader(
+                            icon: "sparkles.rectangle.stack",
+                            title: L10n.t("液态玻璃外观与自定义渐变配色", "Liquid Glass Clarity & Custom Gradient Theme"),
+                            badge: vm.configuration.appearance.glassClarity.displayName,
+                            isActive: true
                         )
 
-                        Text(L10n.t(
-                            "仅在单独按住选中修饰键且未按其他键或点击鼠标时触发，不影响 ⌘C / ⌘V / ⌘Tab。",
-                            "Triggers only when holding the modifier alone with no other keys or clicks; never interferes with ⌘C / ⌘V / ⌘Tab."
-                        ))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    } else if vm.configuration.trigger.kind == .doubleTapModifier {
-                        modifierKeycapsRow(
-                            title: L10n.t("双击修饰键", "Double-Tap Modifier"),
-                            mask: $vm.configuration.trigger.modifiers
-                        )
+                        // 1) Three-tier Glass Bottom Clarity Switch (Ultra Clear 6% / Balanced 18% / Focused 46%)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(L10n.t("玻璃底部通透度", "Glass Bottom Clarity"))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(LGToken.inkPrimary)
+                                Spacer()
+                                Text("\(Int(round(vm.configuration.appearance.glassClarity.windowFloorOpacity * 100)))% \(L10n.t("底染", "Floor"))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(LGToken.inkSecondary)
+                            }
 
-                        Text(L10n.t(
-                            "在 0.36 秒内连续轻拍两次选中修饰键即可立即弹出轮盘（弹出后保持打开，轻移光标点击触发）。",
-                            "Double-tap the selected modifier within 0.36s to toggle the wheel open, then click a slice."
-                        ))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    } else {
-                        HotkeyRecorderButton(
-                            keyCode: vm.configuration.trigger.keyCode,
-                            modifiers: vm.configuration.trigger.modifiers,
-                            recorder: vm.globalTriggerRecorder
-                        ) { newCode, newMods in
-                            vm.configuration.trigger.keyCode = newCode
-                            vm.configuration.trigger.modifiers = newMods
-                        }
-                    }
+                            Picker("", selection: $vm.configuration.appearance.glassClarity) {
+                                ForEach(GlassClarityPreset.allCases, id: \.self) { preset in
+                                    Text(preset.displayName).tag(preset)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
 
-                    if vm.configuration.trigger.kind != .doubleTapModifier {
-                        Picker(L10n.t("按住交互方式", "Interaction Mode"), selection: $vm.configuration.trigger.mode) {
-                            Text(L10n.t("按住唤起 → 划向扇区 → 松开即执行（盲操推荐）", "Hold → Swipe → Release to Execute (Recommended)")).tag(TriggerMode.holdAndRelease)
-                            Text(L10n.t("唤起后保持打开 → 移动光标点击执行（Tap-Click）", "Toggle Open → Move & Click (Tap-Click)")).tag(TriggerMode.tapAndClick)
-                        }
-                    }
-                }
-            } header: {
-                deviceSectionHeader(
-                    icon: "keyboard",
-                    title: L10n.t("键盘呼出", "Keyboard Trigger"),
-                    badge: vm.configuration.trigger.keyboardSummary,
-                    isEnabled: vm.configuration.trigger.enableKeyboardTrigger
-                )
-            }
-
-            // Card 2: Dedicated Apple Trackpad Trigger
-            Section {
-                Toggle("开启苹果触控板专属呼出", isOn: $vm.configuration.trigger.enableTrackpadTrigger)
-
-                if vm.configuration.trigger.enableTrackpadTrigger {
-                    Picker("触控板触发手势", selection: $vm.configuration.trigger.trackpadTriggerKind) {
-                        ForEach(TrackpadTriggerKind.allCases, id: \.self) { kind in
-                            Text(kind.displayName).tag(kind)
-                        }
-                    }
-
-                    if vm.configuration.trigger.trackpadTriggerKind == .forceTouch {
-                        Text("提示：用力按下触控板（感受到第二段清脆反馈）立即出盘；建议在「系统设置 → 触控板」关闭“用力点按查询”以避免重叠。")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    } else if vm.configuration.trigger.trackpadTriggerKind == .modifierClick {
-                        modifierKeycapsRow(
-                            title: "搭配修饰键",
-                            mask: $vm.configuration.trigger.trackpadClickModifiers
-                        )
-
-                        if vm.configuration.trigger.enableKeyboardTrigger
-                            && vm.configuration.trigger.kind == .longPressModifier
-                            && vm.configuration.trigger.modifiers == vm.configuration.trigger.trackpadClickModifiers
-                        {
-                            Label("建议与键盘长按错开不同修饰键（例如键盘用 ⌘、触控板点按用 ⌥），体验更清爽。", systemImage: "info.circle")
+                            Text(vm.configuration.appearance.glassClarity.subtitle)
                                 .font(.caption2)
-                                .foregroundStyle(.orange)
-                        } else {
-                            Text("按住选中修饰键并轻点触控板即刻出盘（100% 公开 API，零系统手势冲突）。")
+                                .foregroundStyle(LGToken.inkSecondary)
+                        }
+
+                        LGHairlineDivider(horizontalInset: 0)
+
+                        // 2) Custom Gradient Colors (6 Curated Presets + Top/Bottom ColorPickers + Live Preview)
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text(L10n.t("渐变主题色（窗口、强调色与悬浮轮盘实时联动）", "Gradient Theme Colors (Live Window, Accent & Wheel)"))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(LGToken.inkPrimary)
+                                Spacer()
+                                if vm.configuration.appearance.gradientTopHex.uppercased() != AppearanceConfig.defaultGradientTopHex
+                                    || vm.configuration.appearance.gradientBottomHex.uppercased() != AppearanceConfig.defaultGradientBottomHex
+                                {
+                                    Button(L10n.t("恢复普蓝默认", "Reset Prussian")) {
+                                        vm.configuration.appearance.gradientTopHex = AppearanceConfig.defaultGradientTopHex
+                                        vm.configuration.appearance.gradientBottomHex = AppearanceConfig.defaultGradientBottomHex
+                                    }
+                                    .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+                                }
+                            }
+
+                            HStack(spacing: 10) {
+                                ForEach(LGToken.gradientPresets) { preset in
+                                    let isSelected = vm.configuration.appearance.gradientTopHex.uppercased() == preset.topHex.uppercased()
+                                        && vm.configuration.appearance.gradientBottomHex.uppercased() == preset.bottomHex.uppercased()
+                                    Button {
+                                        vm.configuration.appearance.gradientTopHex = preset.topHex
+                                        vm.configuration.appearance.gradientBottomHex = preset.bottomHex
+                                    } label: {
+                                        VStack(spacing: 4) {
+                                            Circle()
+                                                .fill(
+                                                    LinearGradient(
+                                                        colors: [
+                                                            LGToken.color(fromHex: preset.topHex, fallback: LGToken.prussianObsidian),
+                                                            LGToken.color(fromHex: preset.bottomHex, fallback: LGToken.prussianCobalt)
+                                                        ],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
+                                                    )
+                                                )
+                                                .frame(width: 28, height: 28)
+                                                .overlay(
+                                                    Circle()
+                                                        .strokeBorder(
+                                                            isSelected ? Color.white : Color.white.opacity(0.24),
+                                                            lineWidth: isSelected ? 2 : 0.75
+                                                        )
+                                                )
+                                                .shadow(
+                                                    color: isSelected ? LGToken.color(fromHex: preset.bottomHex, fallback: .blue).opacity(0.55) : .clear,
+                                                    radius: 5
+                                                )
+
+                                            Text(L10n.t(preset.zhName, preset.enName))
+                                                .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                                                .foregroundStyle(isSelected ? Color.white : LGToken.inkSecondary)
+                                                .lineLimit(1)
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            HStack(spacing: 14) {
+                                HStack(spacing: 8) {
+                                    ColorPicker(
+                                        L10n.t("顶部深色", "Top Anchor"),
+                                        selection: Binding(
+                                            get: {
+                                                LGToken.color(
+                                                    fromHex: vm.configuration.appearance.gradientTopHex,
+                                                    fallback: LGToken.prussianObsidian
+                                                )
+                                            },
+                                            set: { newColor in
+                                                vm.configuration.appearance.gradientTopHex = LGToken.hexString(from: newColor)
+                                            }
+                                        ),
+                                        supportsOpacity: false
+                                    )
+                                    Text(vm.configuration.appearance.gradientTopHex.uppercased())
+                                        .font(.caption2.monospaced())
+                                        .foregroundStyle(LGToken.inkSecondary)
+                                }
+
+                                Rectangle()
+                                    .fill(LGToken.hairlineDivider)
+                                    .frame(width: 0.5, height: 16)
+
+                                HStack(spacing: 8) {
+                                    ColorPicker(
+                                        L10n.t("底部羽化色", "Bottom Tint"),
+                                        selection: Binding(
+                                            get: {
+                                                LGToken.color(
+                                                    fromHex: vm.configuration.appearance.gradientBottomHex,
+                                                    fallback: LGToken.prussianCobalt
+                                                )
+                                            },
+                                            set: { newColor in
+                                                vm.configuration.appearance.gradientBottomHex = LGToken.hexString(from: newColor)
+                                            }
+                                        ),
+                                        supportsOpacity: false
+                                    )
+                                    Text(vm.configuration.appearance.gradientBottomHex.uppercased())
+                                        .font(.caption2.monospaced())
+                                        .foregroundStyle(LGToken.inkSecondary)
+                                }
+
+                                Spacer(minLength: 4)
+
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            stops: LGToken.prussianFeatherStops(
+                                                topHex: vm.configuration.appearance.gradientTopHex,
+                                                bottomHex: vm.configuration.appearance.gradientBottomHex,
+                                                startOpacity: 0.96,
+                                                floorOpacity: vm.configuration.appearance.glassClarity.windowFloorOpacity,
+                                                anchorFraction: vm.configuration.appearance.glassClarity.anchorFraction,
+                                                featherFraction: vm.configuration.appearance.glassClarity.featherFraction,
+                                                steepness: vm.configuration.appearance.glassClarity.steepness
+                                            ),
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(width: 96, height: 22)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                                    )
+                            }
+                        }
+
+                        LGHairlineDivider(horizontalInset: 0)
+
+                        HStack {
+                            Text(L10n.t("悬浮轮盘玻璃材质", "Floating Wheel Glass Style"))
+                                .font(.subheadline)
+                            Spacer()
+                            Picker("", selection: $vm.configuration.appearance.glassStyle) {
+                                Text(L10n.t("Regular（标准通透）", "Regular (Balanced)")).tag(GlassStyleOption.regular)
+                                Text(L10n.t("Clear（极简高折射）", "Clear (Ultra-Clear)")).tag(GlassStyleOption.clear)
+                            }
+                            .labelsHidden()
+                            .frame(width: 200)
+                        }
+
+                        Toggle(L10n.t("显示扇区文字标签", "Show Slice Labels"), isOn: $vm.configuration.appearance.showSliceLabels)
+                        Toggle(L10n.t("触控板切换扇区/层级微震动反馈（Haptics）", "Haptic Feedback on Slice / Ring Change"), isOn: $vm.configuration.trigger.enableHaptics)
+
+                        DisclosureGroup(L10n.t("高级几何微调", "Advanced Geometry"), isExpanded: $vm.showAdvancedGeometry) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Text(L10n.t("中心 App 图标死区半径：\(Int(vm.configuration.trigger.deadZoneRadius)) pt", "Center Dead Zone Radius: \(Int(vm.configuration.trigger.deadZoneRadius)) pt"))
+                                        .font(.caption)
+                                        .foregroundStyle(LGToken.inkSecondary)
+                                        .frame(width: 220, alignment: .leading)
+                                    Slider(value: $vm.configuration.trigger.deadZoneRadius, in: 26...46, step: 2)
+                                }
+                                HStack {
+                                    Text(L10n.t("一级主环外半径：\(Int(vm.configuration.trigger.ringRadius)) pt", "Ring 1 Outer Radius: \(Int(vm.configuration.trigger.ringRadius)) pt"))
+                                        .font(.caption)
+                                        .foregroundStyle(LGToken.inkSecondary)
+                                        .frame(width: 220, alignment: .leading)
+                                    Slider(value: $vm.configuration.trigger.ringRadius, in: 96...132, step: 4)
+                                }
+                            }
+                            .padding(.top, 6)
+                        }
+                    }
+                }
+
+                // Card 2: Keyboard Trigger
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        settingsCardHeader(
+                            icon: "keyboard",
+                            title: L10n.t("键盘呼出", "Keyboard Trigger"),
+                            badge: vm.configuration.trigger.keyboardSummary,
+                            isActive: vm.configuration.trigger.enableKeyboardTrigger
+                        )
+
+                        Toggle(L10n.t("开启键盘呼出", "Enable Keyboard Trigger"), isOn: $vm.configuration.trigger.enableKeyboardTrigger)
+
+                        if vm.configuration.trigger.enableKeyboardTrigger {
+                            LGHairlineDivider(horizontalInset: 0)
+
+                            HStack {
+                                Text(L10n.t("键盘触发方式", "Keyboard Trigger Style"))
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $vm.configuration.trigger.kind) {
+                                    Text(L10n.t("单修饰键长按（推荐：长按 ⌘ 0.5 秒）", "Hold Single Modifier (Recommended: Hold ⌘ 0.5s)")).tag(TriggerKind.longPressModifier)
+                                    Text(L10n.t("快速双击修饰键（如双击 ⌥ 立即弹出）", "Double-Tap Modifier (e.g. Double-Tap ⌥)")).tag(TriggerKind.doubleTapModifier)
+                                    Text(L10n.t("组合快捷键（修饰键 + 主键）", "Key Combination (Modifier + Key)")).tag(TriggerKind.hotkeyCombo)
+                                }
+                                .labelsHidden()
+                                .frame(width: 310)
+                            }
+
+                            if vm.configuration.trigger.kind == .longPressModifier {
+                                HStack {
+                                    Text(String(format: L10n.t("长按时长：%.1f 秒", "Hold Duration: %.1fs"), Double(vm.configuration.trigger.holdDurationMs) / 1000.0))
+                                        .font(.subheadline)
+                                        .frame(width: 150, alignment: .leading)
+                                    Slider(
+                                        value: Binding(
+                                            get: { Double(vm.configuration.trigger.holdDurationMs) },
+                                            set: { vm.configuration.trigger.holdDurationMs = Int($0) }
+                                        ),
+                                        in: 200...1500,
+                                        step: 100
+                                    )
+                                }
+
+                                modifierKeycapsRow(
+                                    title: L10n.t("目标修饰键", "Modifier Key"),
+                                    mask: $vm.configuration.trigger.modifiers
+                                )
+
+                                Text(L10n.t(
+                                    "仅在单独按住选中修饰键且未按其他键或点击鼠标时触发，不影响 ⌘C / ⌘V / ⌘Tab。",
+                                    "Triggers only when holding the modifier alone with no other keys or clicks; never interferes with ⌘C / ⌘V / ⌘Tab."
+                                ))
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    } else if vm.configuration.trigger.trackpadTriggerKind == .threeFingerTap {
-                        Text("单手三指轻拍触控板即出盘，随后单指滑动并点击执行（无需碰键盘；基于本机 Multitouch 监听）。")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                                .foregroundStyle(LGToken.inkSecondary)
+                            } else if vm.configuration.trigger.kind == .doubleTapModifier {
+                                modifierKeycapsRow(
+                                    title: L10n.t("双击修饰键", "Double-Tap Modifier"),
+                                    mask: $vm.configuration.trigger.modifiers
+                                )
 
-                    Picker("触控板呼出目标", selection: Binding<UUID?>(
-                        get: { vm.configuration.trigger.trackpadTriggerProfileID },
-                        set: { vm.configuration.trigger.trackpadTriggerProfileID = $0 }
-                    )) {
-                        Text("跟随当前前台 App 自动切换（默认）").tag(UUID?.none)
-                        Divider()
-                        ForEach(vm.configuration.profiles) { profile in
-                            Text("固定呼出：\(profile.name)").tag(Optional(profile.id))
+                                Text(L10n.t(
+                                    "在 0.36 秒内连续轻拍两次选中修饰键即可立即弹出轮盘（弹出后保持打开，轻移光标点击触发）。",
+                                    "Double-tap the selected modifier within 0.36s to toggle the wheel open, then click a slice."
+                                ))
+                                .font(.caption2)
+                                .foregroundStyle(LGToken.inkSecondary)
+                            } else {
+                                HotkeyRecorderButton(
+                                    keyCode: vm.configuration.trigger.keyCode,
+                                    modifiers: vm.configuration.trigger.modifiers,
+                                    recorder: vm.globalTriggerRecorder
+                                ) { newCode, newMods in
+                                    vm.configuration.trigger.keyCode = newCode
+                                    vm.configuration.trigger.modifiers = newMods
+                                }
+                            }
+
+                            if vm.configuration.trigger.kind != .doubleTapModifier {
+                                HStack {
+                                    Text(L10n.t("按住交互方式", "Interaction Mode"))
+                                        .font(.subheadline)
+                                    Spacer()
+                                    Picker("", selection: $vm.configuration.trigger.mode) {
+                                        Text(L10n.t("按住唤起 → 划向扇区 → 松开即执行（推荐）", "Hold → Swipe → Release (Recommended)")).tag(TriggerMode.holdAndRelease)
+                                        Text(L10n.t("唤起后保持打开 → 移动光标点击执行", "Toggle Open → Move & Click")).tag(TriggerMode.tapAndClick)
+                                    }
+                                    .labelsHidden()
+                                    .frame(width: 310)
+                                }
+                            }
                         }
                     }
                 }
-            } header: {
-                deviceSectionHeader(
-                    icon: "hand.tap",
-                    title: "苹果触控板呼出",
-                    badge: vm.configuration.trigger.trackpadSummary,
-                    isEnabled: vm.configuration.trigger.enableTrackpadTrigger
-                )
+
+                // Card 3: Trackpad & Mouse Triggers (Clean 2-section card)
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        settingsCardHeader(
+                            icon: "hand.tap",
+                            title: L10n.t("苹果触控板呼出", "Apple Trackpad Trigger"),
+                            badge: vm.configuration.trigger.trackpadSummary,
+                            isActive: vm.configuration.trigger.enableTrackpadTrigger
+                        )
+
+                        Toggle(L10n.t("开启苹果触控板专属呼出", "Enable Apple Trackpad Trigger"), isOn: $vm.configuration.trigger.enableTrackpadTrigger)
+
+                        if vm.configuration.trigger.enableTrackpadTrigger {
+                            HStack {
+                                Text(L10n.t("触控板触发手势", "Trackpad Gesture"))
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $vm.configuration.trigger.trackpadTriggerKind) {
+                                    ForEach(TrackpadTriggerKind.allCases, id: \.self) { kind in
+                                        Text(kind.displayName).tag(kind)
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 310)
+                            }
+
+                            if vm.configuration.trigger.trackpadTriggerKind == .forceTouch {
+                                Text(L10n.t("提示：用力按下触控板（感受到第二段清脆反馈）立即出盘；建议在「系统设置 → 触控板」关闭“用力点按查询”以避免重叠。", "Press firmly (Force Click) to pop the wheel; disable System Settings -> Trackpad -> Look up for best results."))
+                                    .font(.caption2)
+                                    .foregroundStyle(LGToken.inkSecondary)
+                            } else if vm.configuration.trigger.trackpadTriggerKind == .modifierClick {
+                                modifierKeycapsRow(
+                                    title: L10n.t("搭配修饰键", "Modifier Key"),
+                                    mask: $vm.configuration.trigger.trackpadClickModifiers
+                                )
+
+                                if vm.configuration.trigger.enableKeyboardTrigger
+                                    && vm.configuration.trigger.kind == .longPressModifier
+                                    && vm.configuration.trigger.modifiers == vm.configuration.trigger.trackpadClickModifiers
+                                {
+                                    Label(L10n.t("建议与键盘长按错开不同修饰键（例如键盘用 ⌘、触控板点按用 ⌥），体验更清爽。", "Use a different modifier from keyboard hold (e.g. ⌘ for keyboard, ⌥ for trackpad)."), systemImage: "info.circle")
+                                        .font(.caption2)
+                                        .foregroundStyle(LGToken.accentAmber)
+                                } else {
+                                    Text(L10n.t("按住选中修饰键并轻点触控板即刻出盘（100% 公开 API，零系统手势冲突）。", "Hold the modifier and click the trackpad to open immediately."))
+                                        .font(.caption2)
+                                        .foregroundStyle(LGToken.inkSecondary)
+                                }
+                            } else if vm.configuration.trigger.trackpadTriggerKind == .threeFingerTap {
+                                Text(L10n.t("单手三指轻拍触控板即出盘，随后单指滑动并点击执行（无需碰键盘）。", "Tap trackpad with three fingers to toggle open, then swipe and click."))
+                                    .font(.caption2)
+                                    .foregroundStyle(LGToken.inkSecondary)
+                            }
+
+                            HStack {
+                                Text(L10n.t("触控板呼出目标", "Trackpad Target Profile"))
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: Binding<UUID?>(
+                                    get: { vm.configuration.trigger.trackpadTriggerProfileID },
+                                    set: { vm.configuration.trigger.trackpadTriggerProfileID = $0 }
+                                )) {
+                                    Text(L10n.t("跟随当前前台 App 自动切换（默认）", "Follow Frontmost App (Default)")).tag(UUID?.none)
+                                    Divider()
+                                    ForEach(vm.configuration.profiles) { profile in
+                                        Text(L10n.t("固定呼出：\(profile.name)", "Pinned: \(profile.name)")).tag(Optional(profile.id))
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 310)
+                            }
+                        }
+
+                        LGHairlineDivider(horizontalInset: 0)
+
+                        settingsCardHeader(
+                            icon: "computermouse",
+                            title: L10n.t("鼠标中键 / 侧键呼出", "Mouse Middle / Side Button"),
+                            badge: vm.configuration.trigger.mouseSummary,
+                            isActive: vm.configuration.trigger.enableMouseButtonTrigger
+                        )
+
+                        Toggle(L10n.t("开启鼠标按键零延迟呼出", "Enable Zero-Latency Mouse Button Trigger"), isOn: $vm.configuration.trigger.enableMouseButtonTrigger)
+
+                        if vm.configuration.trigger.enableMouseButtonTrigger {
+                            HStack {
+                                Text(L10n.t("鼠标触发按键", "Mouse Button"))
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $vm.configuration.trigger.mouseButton) {
+                                    ForEach(MouseTriggerButton.allCases, id: \.self) { btn in
+                                        Text(btn.displayName).tag(btn)
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 310)
+                            }
+
+                            HStack {
+                                Text(L10n.t("鼠标按键呼出目标", "Mouse Target Profile"))
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: Binding<UUID?>(
+                                    get: { vm.configuration.trigger.mouseTriggerProfileID },
+                                    set: { vm.configuration.trigger.mouseTriggerProfileID = $0 }
+                                )) {
+                                    Text(L10n.t("跟随当前前台 App 自动切换（默认）", "Follow Frontmost App (Default)")).tag(UUID?.none)
+                                    Divider()
+                                    ForEach(vm.configuration.profiles) { profile in
+                                        Text(L10n.t("固定呼出：\(profile.name)", "Pinned: \(profile.name)")).tag(Optional(profile.id))
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 310)
+                            }
+                        }
+                    }
+                }
+
+                // Card 4: System Integration, Language & Full Configuration Backup
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        settingsCardHeader(
+                            icon: "gearshape.2",
+                            title: L10n.t("系统集成、语言与整套配置备份", "System, Language & Full Backup"),
+                            badge: "\(vm.configuration.profiles.count) \(L10n.t("套场景", "Profiles"))",
+                            isActive: true
+                        )
+
+                        HStack {
+                            Text(L10n.t("界面语言 (Language)", "UI Language (语言)"))
+                                .font(.subheadline)
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { vm.configuration.language },
+                                set: { newLang in
+                                    L10n.current = newLang
+                                    vm.configuration.language = newLang
+                                    saveNow()
+                                }
+                            )) {
+                                ForEach(AppLanguage.allCases, id: \.self) { lang in
+                                    Text(lang.displayName).tag(lang)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 220)
+                        }
+
+                        Toggle(L10n.t("开机登录时自动启动 PrismWheel", "Launch PrismWheel at Login"), isOn: Binding(
+                            get: { vm.launchAtLogin },
+                            set: { enabled in
+                                if LaunchAtLoginManager.setEnabled(enabled) {
+                                    vm.launchAtLogin = enabled
+                                    vm.statusMessage = enabled
+                                        ? L10n.t("已开启开机自启", "Launch at login enabled")
+                                        : L10n.t("已关闭开机自启", "Launch at login disabled")
+                                } else {
+                                    vm.statusMessage = L10n.t("开机自启设置失败（请确认应用位于 /Applications）", "Failed to toggle launch at login (ensure app is in /Applications)")
+                                }
+                            }
+                        ))
+
+                        LGHairlineDivider(horizontalInset: 0)
+
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.t("整套配置一键备份与迁移", "Full Configuration Backup & Restore"))
+                                    .font(.subheadline.weight(.medium))
+                                Text(L10n.t("完整保存全部场景轮盘、触发方式、渐变配色与断网规则，换机秒恢复。", "Exports all profiles, triggers, gradient theme, and network rules into one JSON file."))
+                                    .font(.caption2)
+                                    .foregroundStyle(LGToken.inkSecondary)
+                            }
+                            Spacer()
+                            Button {
+                                exportJSON()
+                            } label: {
+                                Label(L10n.t("导出完整备份", "Export Backup"), systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .prussianAccent, compact: true, accentHex: themeAccentHex))
+
+                            Button {
+                                importJSON()
+                            } label: {
+                                Label(L10n.t("恢复备份", "Restore"), systemImage: "square.and.arrow.down")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+                        }
+                    }
+                }
             }
-
-            // Card 3: Dedicated Mouse Button Trigger
-            Section {
-                Toggle(L10n.t("开启鼠标按键零延迟呼出", "Enable Zero-Latency Mouse Button Trigger"), isOn: $vm.configuration.trigger.enableMouseButtonTrigger)
-
-                if vm.configuration.trigger.enableMouseButtonTrigger {
-                    Picker(L10n.t("鼠标触发按键", "Mouse Button"), selection: $vm.configuration.trigger.mouseButton) {
-                        ForEach(MouseTriggerButton.allCases, id: \.self) { btn in
-                            Text(btn.displayName).tag(btn)
-                        }
-                    }
-
-                    Picker(L10n.t("鼠标按键呼出目标", "Target Profile"), selection: Binding<UUID?>(
-                        get: { vm.configuration.trigger.mouseTriggerProfileID },
-                        set: { vm.configuration.trigger.mouseTriggerProfileID = $0 }
-                    )) {
-                        Text(L10n.t("跟随当前前台 App 自动切换（默认）", "Follow Frontmost App (Default)")).tag(UUID?.none)
-                        Divider()
-                        ForEach(vm.configuration.profiles) { profile in
-                            Text(L10n.t("固定呼出：\(profile.name)", "Pinned: \(profile.name)")).tag(Optional(profile.id))
-                        }
-                    }
-                }
-            } header: {
-                deviceSectionHeader(
-                    icon: "computermouse",
-                    title: L10n.t("鼠标中键 / 侧键呼出", "Mouse Middle / Side Button"),
-                    badge: vm.configuration.trigger.mouseSummary,
-                    isEnabled: vm.configuration.trigger.enableMouseButtonTrigger
-                )
-            }
-
-            // Card 4: Liquid Glass Appearance + Collapsible Advanced Geometry
-            Section(L10n.t("液态玻璃外观与触觉反馈", "Liquid Glass Appearance & Haptics")) {
-                Picker(L10n.t("液态玻璃质感", "Liquid Glass Style"), selection: $vm.configuration.appearance.glassStyle) {
-                    Text(L10n.t("Regular（标准通透磨砂液态玻璃）", "Regular (Balanced Frosted Liquid Glass)")).tag(GlassStyleOption.regular)
-                    Text(L10n.t("Clear（极简清透高折射玻璃）", "Clear (Ultra-Clear High-Refraction Glass)")).tag(GlassStyleOption.clear)
-                }
-                Toggle(L10n.t("显示扇区文字标签", "Show Slice Labels"), isOn: $vm.configuration.appearance.showSliceLabels)
-                Toggle(L10n.t("触控板切换扇区/层级微震动反馈（Haptics）", "Haptic Feedback on Slice / Ring Change"), isOn: $vm.configuration.trigger.enableHaptics)
-
-                DisclosureGroup(L10n.t("高级几何微调", "Advanced Geometry"), isExpanded: $vm.showAdvancedGeometry) {
-                    Slider(value: $vm.configuration.trigger.deadZoneRadius, in: 26...46, step: 2) {
-                        Text(L10n.t("中心 App 图标死区半径：\(Int(vm.configuration.trigger.deadZoneRadius)) pt", "Center Dead Zone Radius: \(Int(vm.configuration.trigger.deadZoneRadius)) pt"))
-                    }
-                    Slider(value: $vm.configuration.trigger.ringRadius, in: 96...132, step: 4) {
-                        Text(L10n.t("一级主环外半径：\(Int(vm.configuration.trigger.ringRadius)) pt", "Ring 1 Outer Radius: \(Int(vm.configuration.trigger.ringRadius)) pt"))
-                    }
-                }
-            }
-
-            // Card 5: System Integration & Language
-            Section(L10n.t("系统集成与语言", "System Integration & Language")) {
-                Picker(L10n.t("界面语言 (Language)", "UI Language (语言)"), selection: Binding(
-                    get: { vm.configuration.language },
-                    set: { newLang in
-                        L10n.current = newLang
-                        vm.configuration.language = newLang
-                        saveNow()
-                    }
-                )) {
-                    ForEach(AppLanguage.allCases, id: \.self) { lang in
-                        Text(lang.displayName).tag(lang)
-                    }
-                }
-
-                Toggle(L10n.t("开机登录时自动启动 PrismWheel", "Launch PrismWheel at Login"), isOn: Binding(
-                    get: { vm.launchAtLogin },
-                    set: { enabled in
-                        if LaunchAtLoginManager.setEnabled(enabled) {
-                            vm.launchAtLogin = enabled
-                            vm.statusMessage = enabled
-                                ? L10n.t("已开启开机自启", "Launch at login enabled")
-                                : L10n.t("已关闭开机自启", "Launch at login disabled")
-                        } else {
-                            vm.statusMessage = L10n.t("开机自启设置失败（请确认应用位于 /Applications）", "Failed to toggle launch at login (ensure app is in /Applications)")
-                        }
-                    }
-                ))
-            }
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 18)
         }
-        .formStyle(.grouped)
     }
 
-    private func deviceSectionHeader(icon: String, title: String, badge: String, isEnabled: Bool) -> some View {
-        HStack(spacing: 6) {
+    private func settingsCardHeader(icon: String, title: String, badge: String, isActive: Bool) -> some View {
+        HStack(spacing: 8) {
             Image(systemName: icon)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(isActive ? themeAccentHighlight : LGToken.inkSecondary)
             Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(LGToken.inkPrimary)
             Spacer()
             Text(badge)
                 .font(.caption2.weight(.medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(isEnabled ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.07)))
-                .foregroundStyle(isEnabled ? Color.accentColor : Color.secondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(isActive ? themeAccentColor.opacity(0.24) : Color.white.opacity(0.08)))
+                .foregroundStyle(isActive ? themeAccentHighlight : LGToken.inkSecondary)
         }
     }
 
@@ -1980,6 +2882,7 @@ struct EditorWindowView: View {
 
         return HStack(spacing: 10) {
             Text(title)
+                .font(.subheadline)
             Spacer()
             HStack(spacing: 6) {
                 ForEach(keys, id: \.bit) { key in
@@ -1987,7 +2890,6 @@ struct EditorWindowView: View {
                     Button {
                         var updated = mask.wrappedValue
                         if isSelected {
-                            // Keep at least one modifier selected
                             let candidate = updated & ~key.bit
                             if candidate != 0 { updated = candidate }
                         } else {
@@ -2005,12 +2907,12 @@ struct EditorWindowView: View {
                         .padding(.vertical, 5)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                                .fill(isSelected ? themeAccentColor : Color.white.opacity(0.07))
                         )
-                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .foregroundStyle(isSelected ? Color.white : LGToken.inkPrimary)
                         .overlay(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: 0.75)
+                                .strokeBorder(isSelected ? themeAccentHighlight : Color.white.opacity(0.12), lineWidth: 0.75)
                         )
                     }
                     .buttonStyle(.plain)
@@ -2019,182 +2921,223 @@ struct EditorWindowView: View {
         }
     }
 
-    // MARK: - Tab 3: App Network Blocker (Offline Sandbox + Inbound Firewall)
+    // MARK: - Tab 3: App Network Blocker (Unified LGInsetCard Design)
 
     private var networkBlockerTab: some View {
-        Form {
-            Section {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "wifi.slash")
-                        .font(.title2)
-                        .foregroundStyle(.red)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.t("macOS 应用断网管控（离线沙盒 + 系统防火墙）", "macOS App Network Blocker (Offline Sandbox + Firewall)"))
-                            .font(.headline)
-                        Text(L10n.t(
-                            "「断网重启」会使用 macOS 原生 sandbox-exec (deny network*) 规则重启该 App，真实切断其出站与入站网络连接（无需关闭 SIP 或付费证书）；「入站防火墙」可同步写入 macOS 系统防火墙拦截入站连接。",
-                            "\"Relaunch Offline\" restarts the app inside a native macOS sandbox-exec (deny network*) sandbox to block both outbound and inbound sockets without disabling SIP; \"Inbound Firewall\" adds a macOS Application Firewall block rule."
-                        ))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 4)
-
-                HStack(spacing: 10) {
-                    Button {
-                        addAppsToNetworkBlocker()
-                    } label: {
-                        Label(L10n.t("选择 .app 添加管控...", "Pick .app to Block..."), systemImage: "plus.app")
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    Menu {
-                        let running = runningRegularApps().filter { !AppNetworkBlockerService.shared.isProtected(bundleID: $0.bundleID) }
-                        if running.isEmpty {
-                            Text(L10n.t("暂无可捕获的应用", "No eligible running apps"))
-                        } else {
-                            ForEach(running, id: \.bundleID) { app in
-                                Button(app.name) {
-                                    addRunningAppToNetworkBlocker(name: app.name, bundleID: app.bundleID)
-                                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "wifi.slash")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(LGToken.accentCoral)
+                                .frame(width: 36, height: 36)
+                                .background(
+                                    RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                                        .fill(LGToken.accentCoral.opacity(0.16))
+                                )
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L10n.t("macOS 应用断网管控（离线沙盒 + 系统防火墙）", "macOS App Network Blocker (Offline Sandbox + Firewall)"))
+                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .foregroundStyle(LGToken.inkPrimary)
+                                Text(L10n.t(
+                                    "「断网重启」会使用 macOS 原生 sandbox-exec (deny network*) 规则重启该 App，真实切断其出站与入站网络连接（无需关闭 SIP 或付费证书）；「入站防火墙」可同步写入 macOS 系统防火墙拦截入站连接。",
+                                    "\"Relaunch Offline\" restarts the app inside a native macOS sandbox-exec (deny network*) sandbox to block both outbound and inbound sockets without disabling SIP; \"Inbound Firewall\" adds a macOS Application Firewall block rule."
+                                ))
+                                .font(.caption)
+                                .foregroundStyle(LGToken.inkSecondary)
                             }
                         }
-                    } label: {
-                        Label(L10n.t("添加正在运行的 App", "Add Running App"), systemImage: "macwindow")
-                    }
-                    .menuStyle(.borderedButton)
-                    .fixedSize()
 
-                    Spacer()
+                        LGHairlineDivider(horizontalInset: 0)
 
-                    if !vm.configuration.networkBlockRules.isEmpty {
-                        Button(role: .destructive) {
-                            restoreAllBlockedApps()
-                        } label: {
-                            Label(L10n.t("全部恢复联网", "Restore All Online"), systemImage: "wifi")
-                        }
-                    }
-                }
-            }
-
-            Section(L10n.t("已管控的应用列表（\(vm.configuration.networkBlockRules.count)）", "Managed Apps (\(vm.configuration.networkBlockRules.count))")) {
-                if vm.configuration.networkBlockRules.isEmpty {
-                    Text(L10n.t(
-                        "尚未添加应用。点击上方「选择 .app 添加管控」或在轮盘扇区中选择「应用断网管控」一键断网重启当前前台 App。",
-                        "No apps added yet. Click \"Pick .app to Block\" above or add an \"App Network Blocker\" slice to your wheel."
-                    ))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(vm.configuration.networkBlockRules.enumerated()), id: \.element.id) { idx, rule in
-                        let isOfflineNow = AppNetworkBlockerService.shared.isCurrentlyOffline(bundleID: rule.bundleID)
-                        HStack(spacing: 12) {
-                            if let icon = IconCache.shared.appIcon(bundleID: rule.bundleID) {
-                                Image(nsImage: icon)
-                                    .resizable()
-                                    .frame(width: 28, height: 28)
-                            } else {
-                                Image(systemName: "app.fill")
-                                    .font(.title2)
-                                    .frame(width: 28, height: 28)
+                        HStack(spacing: 10) {
+                            Button {
+                                addAppsToNetworkBlocker()
+                            } label: {
+                                Label(L10n.t("选择 .app 添加管控...", "Pick .app to Block..."), systemImage: "plus.app")
                             }
+                            .buttonStyle(LGGlassButtonStyle(variant: .prussianAccent, compact: true, accentHex: themeAccentHex))
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(rule.appName)
-                                        .font(.body.weight(.semibold))
-                                    Text(isOfflineNow ? L10n.t("离线断网中", "Offline") : L10n.t("正常联网", "Online"))
-                                        .font(.caption2.weight(.semibold))
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(isOfflineNow ? Color.red.opacity(0.18) : Color.green.opacity(0.16)))
-                                        .foregroundStyle(isOfflineNow ? Color.red : Color.green)
+                            Menu {
+                                let running = runningRegularApps().filter { !AppNetworkBlockerService.shared.isProtected(bundleID: $0.bundleID) }
+                                if running.isEmpty {
+                                    Text(L10n.t("暂无可捕获的应用", "No eligible running apps"))
+                                } else {
+                                    ForEach(running, id: \.bundleID) { app in
+                                        Button(app.name) {
+                                            addRunningAppToNetworkBlocker(name: app.name, bundleID: app.bundleID)
+                                        }
+                                    }
                                 }
-                                Text(rule.bundleID)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                            } label: {
+                                Label(L10n.t("添加正在运行的 App", "Add Running App"), systemImage: "macwindow")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(LGToken.inkPrimary)
+                                    .padding(.horizontal, 12)
+                                    .frame(height: LGToken.controlSM)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                                            .fill(LGToken.prussianObsidian.opacity(0.68))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: LGToken.radiusSM, style: .continuous)
+                                            .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
+                                    )
                             }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
 
                             Spacer()
 
-                            if isOfflineNow {
-                                Button {
-                                    Task { @MainActor in
-                                        let res = await AppNetworkBlockerService.shared.relaunchOnline(
-                                            appPath: rule.appPath,
-                                            bundleID: rule.bundleID,
-                                            appName: rule.appName
-                                        )
-                                        if idx < vm.configuration.networkBlockRules.count {
-                                            vm.configuration.networkBlockRules[idx].isOfflineActive = false
-                                        }
-                                        vm.statusMessage = res.message
-                                        saveNow()
-                                    }
+                            if !vm.configuration.networkBlockRules.isEmpty {
+                                Button(role: .destructive) {
+                                    restoreAllBlockedApps()
                                 } label: {
-                                    Label(L10n.t("恢复联网", "Restore Online"), systemImage: "wifi")
+                                    Label(L10n.t("全部恢复联网", "Restore All Online"), systemImage: "wifi")
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .tint(.green)
-                                .controlSize(.small)
-                            } else {
-                                Button {
-                                    Task { @MainActor in
-                                        let res = await AppNetworkBlockerService.shared.relaunchOffline(
-                                            appPath: rule.appPath,
-                                            bundleID: rule.bundleID,
-                                            appName: rule.appName
-                                        )
-                                        if res.success, idx < vm.configuration.networkBlockRules.count {
-                                            vm.configuration.networkBlockRules[idx].isOfflineActive = true
-                                        }
-                                        vm.statusMessage = res.message
-                                        saveNow()
-                                    }
-                                } label: {
-                                    Label(L10n.t("断网重启", "Relaunch Offline"), systemImage: "wifi.slash")
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .tint(.red)
-                                .controlSize(.small)
+                                .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
                             }
-
-                            Button {
-                                let targetBlock = !rule.blockInboundFirewall
-                                Task { @MainActor in
-                                    let res = await AppNetworkBlockerService.shared.setInboundFirewallBlocked(
-                                        appPath: rule.appPath,
-                                        blocked: targetBlock
-                                    )
-                                    if res.success, idx < vm.configuration.networkBlockRules.count {
-                                        vm.configuration.networkBlockRules[idx].blockInboundFirewall = targetBlock
-                                    }
-                                    vm.statusMessage = res.message
-                                    saveNow()
-                                }
-                            } label: {
-                                Text(rule.blockInboundFirewall
-                                    ? L10n.t("入站已禁", "In: Blocked")
-                                    : L10n.t("禁入站", "Block In"))
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-
-                            Button(role: .destructive) {
-                                vm.configuration.networkBlockRules.remove(at: idx)
-                                saveNow()
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.borderless)
                         }
-                        .padding(.vertical, 3)
+                    }
+                }
+
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        settingsCardHeader(
+                            icon: "shield.lefthalf.filled",
+                            title: L10n.t("已管控的应用列表", "Managed Apps"),
+                            badge: "\(vm.configuration.networkBlockRules.count)",
+                            isActive: !vm.configuration.networkBlockRules.isEmpty
+                        )
+
+                        if vm.configuration.networkBlockRules.isEmpty {
+                            Text(L10n.t(
+                                "尚未添加应用。点击上方「选择 .app 添加管控」或在轮盘扇区中选择「应用断网管控」一键断网重启当前前台 App。",
+                                "No apps added yet. Click \"Pick .app to Block\" above or add an \"App Network Blocker\" slice to your wheel."
+                            ))
+                            .font(.caption)
+                            .foregroundStyle(LGToken.inkSecondary)
+                            .padding(.vertical, 6)
+                        } else {
+                            ForEach(Array(vm.configuration.networkBlockRules.enumerated()), id: \.element.id) { idx, rule in
+                                if idx > 0 {
+                                    LGHairlineDivider(horizontalInset: 0)
+                                }
+                                let isOfflineNow = AppNetworkBlockerService.shared.isCurrentlyOffline(bundleID: rule.bundleID)
+                                HStack(spacing: 12) {
+                                    if let icon = IconCache.shared.appIcon(bundleID: rule.bundleID) {
+                                        Image(nsImage: icon)
+                                            .resizable()
+                                            .frame(width: 28, height: 28)
+                                    } else {
+                                        Image(systemName: "app.fill")
+                                            .font(.title2)
+                                            .frame(width: 28, height: 28)
+                                    }
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(rule.appName)
+                                                .font(.body.weight(.semibold))
+                                                .foregroundStyle(LGToken.inkPrimary)
+                                            Text(isOfflineNow ? L10n.t("离线断网中", "Offline") : L10n.t("正常联网", "Online"))
+                                                .font(.caption2.weight(.semibold))
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 2)
+                                                .background(Capsule().fill(isOfflineNow ? Color.red.opacity(0.22) : LGToken.accentEmerald.opacity(0.18)))
+                                                .foregroundStyle(isOfflineNow ? LGToken.accentCoral : LGToken.accentEmerald)
+                                        }
+                                        Text(rule.bundleID)
+                                            .font(.caption2)
+                                            .foregroundStyle(LGToken.inkSecondary)
+                                    }
+
+                                    Spacer()
+
+                                    if isOfflineNow {
+                                        Button {
+                                            Task { @MainActor in
+                                                let res = await AppNetworkBlockerService.shared.relaunchOnline(
+                                                    appPath: rule.appPath,
+                                                    bundleID: rule.bundleID,
+                                                    appName: rule.appName
+                                                )
+                                                if idx < vm.configuration.networkBlockRules.count {
+                                                    vm.configuration.networkBlockRules[idx].isOfflineActive = false
+                                                }
+                                                vm.statusMessage = res.message
+                                                saveNow()
+                                            }
+                                        } label: {
+                                            Label(L10n.t("恢复联网", "Restore Online"), systemImage: "wifi")
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .tint(.green)
+                                        .controlSize(.small)
+                                    } else {
+                                        Button {
+                                            Task { @MainActor in
+                                                let res = await AppNetworkBlockerService.shared.relaunchOffline(
+                                                    appPath: rule.appPath,
+                                                    bundleID: rule.bundleID,
+                                                    appName: rule.appName
+                                                )
+                                                if res.success, idx < vm.configuration.networkBlockRules.count {
+                                                    vm.configuration.networkBlockRules[idx].isOfflineActive = true
+                                                }
+                                                vm.statusMessage = res.message
+                                                saveNow()
+                                            }
+                                        } label: {
+                                            Label(L10n.t("断网重启", "Relaunch Offline"), systemImage: "wifi.slash")
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .tint(.red)
+                                        .controlSize(.small)
+                                    }
+
+                                    Button {
+                                        let targetBlock = !rule.blockInboundFirewall
+                                        Task { @MainActor in
+                                            let res = await AppNetworkBlockerService.shared.setInboundFirewallBlocked(
+                                                appPath: rule.appPath,
+                                                blocked: targetBlock
+                                            )
+                                            if res.success, idx < vm.configuration.networkBlockRules.count {
+                                                vm.configuration.networkBlockRules[idx].blockInboundFirewall = targetBlock
+                                            }
+                                            vm.statusMessage = res.message
+                                            saveNow()
+                                        }
+                                    } label: {
+                                        Text(rule.blockInboundFirewall
+                                            ? L10n.t("入站已禁", "In: Blocked")
+                                            : L10n.t("禁入站", "Block In"))
+                                    }
+                                    .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+
+                                    Button(role: .destructive) {
+                                        vm.configuration.networkBlockRules.remove(at: idx)
+                                        saveNow()
+                                    } label: {
+                                        Image(systemName: "trash")
+                                            .foregroundStyle(LGToken.accentCoral)
+                                    }
+                                    .buttonStyle(.borderless)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
                     }
                 }
             }
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 18)
         }
-        .formStyle(.grouped)
     }
 
     private func addAppsToNetworkBlocker() {
@@ -2242,50 +3185,142 @@ struct EditorWindowView: View {
         }
     }
 
-    // MARK: - Tab 4: Permissions, Performance & JSON Import/Export
+    // MARK: - Tab 4: Permissions, Performance & Full Backup (Unified LGInsetCard Design)
 
     private var diagnosticsTab: some View {
-        Form {
-            Section(L10n.t("系统权限与安全输入状态", "System Permissions & Secure Input")) {
-                LabeledContent(L10n.t("输入监控（Input Monitoring）", "Input Monitoring"), value: permissionManager.hasInputMonitoring ? L10n.t("已授权", "Granted") : L10n.t("未授权", "Not Granted"))
-                LabeledContent(L10n.t("辅助功能（Accessibility）", "Accessibility"), value: permissionManager.hasAccessibility ? L10n.t("已授权", "Granted") : L10n.t("未授权", "Not Granted"))
-                LabeledContent(L10n.t("安全输入模式（Secure Input）", "Secure Input"), value: permissionManager.isSecureInputEnabled ? L10n.t("已激活（受限）", "Active (Restricted)") : L10n.t("正常", "Normal"))
-                Button(L10n.t("打开权限引导窗口", "Open Permissions Guide")) {
-                    onOpenOnboarding()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        settingsCardHeader(
+                            icon: "checkmark.shield",
+                            title: L10n.t("系统权限与安全输入状态", "System Permissions & Secure Input"),
+                            badge: permissionManager.isFullyAuthorized ? L10n.t("已就绪", "Ready") : L10n.t("待授权", "Setup"),
+                            isActive: permissionManager.isFullyAuthorized
+                        )
+
+                        diagnosticRow(
+                            label: L10n.t("输入监控（Input Monitoring）", "Input Monitoring"),
+                            value: permissionManager.hasInputMonitoring ? L10n.t("已授权", "Granted") : L10n.t("未授权", "Not Granted"),
+                            tint: permissionManager.hasInputMonitoring ? LGToken.accentEmerald : LGToken.accentAmber
+                        )
+                        LGHairlineDivider(horizontalInset: 0)
+                        diagnosticRow(
+                            label: L10n.t("辅助功能（Accessibility）", "Accessibility"),
+                            value: permissionManager.hasAccessibility ? L10n.t("已授权", "Granted") : L10n.t("未授权", "Not Granted"),
+                            tint: permissionManager.hasAccessibility ? LGToken.accentEmerald : LGToken.accentAmber
+                        )
+                        LGHairlineDivider(horizontalInset: 0)
+                        diagnosticRow(
+                            label: L10n.t("安全输入模式（Secure Input）", "Secure Input"),
+                            value: permissionManager.isSecureInputEnabled ? L10n.t("已激活（受限）", "Active (Restricted)") : L10n.t("正常", "Normal"),
+                            tint: permissionManager.isSecureInputEnabled ? LGToken.accentAmber : LGToken.accentEmerald
+                        )
+
+                        HStack {
+                            Button {
+                                onOpenOnboarding()
+                            } label: {
+                                Label(L10n.t("打开权限引导与手感练习", "Open Permissions & Hold Practice"), systemImage: "hand.point.up.left")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .prussianAccent, compact: true, accentHex: themeAccentHex))
+
+                            Button {
+                                permissionManager.refresh()
+                            } label: {
+                                Label(L10n.t("刷新状态", "Refresh"), systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+                        }
+                        .padding(.top, 4)
+                    }
                 }
-            }
 
-            Section(L10n.t("热唤起延迟实时指标（SLA 目标 P95 ≤ 16ms）", "Hot Activation Latency Metrics (Target P95 ≤ 16ms)")) {
-                let metrics = SignpostMetrics.shared
-                LabeledContent(L10n.t("已采样次数", "Samples"), value: "\(metrics.recentHotLatenciesMs.count)")
-                LabeledContent(
-                    L10n.t("平均延迟", "Average Latency"),
-                    value: metrics.averageLatencyMs.map { String(format: "%.2f ms", $0) } ?? L10n.t("暂无采样", "No samples yet")
-                )
-                LabeledContent(
-                    L10n.t("P95 延迟", "P95 Latency"),
-                    value: metrics.p95LatencyMs.map { String(format: "%.2f ms", $0) } ?? L10n.t("暂无采样", "No samples yet")
-                )
-            }
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        let metrics = SignpostMetrics.shared
+                        settingsCardHeader(
+                            icon: "gauge.with.dots.needle.67percent",
+                            title: L10n.t("热唤起延迟实时指标（SLA 目标 P95 ≤ 16ms）", "Hot Activation Latency Metrics (Target P95 ≤ 16ms)"),
+                            badge: "\(metrics.recentHotLatenciesMs.count) \(L10n.t("次采样", "samples"))",
+                            isActive: true
+                        )
 
-            Section(L10n.t("配置备份与迁移（JSON）", "Backup & Migration (JSON)")) {
-                HStack {
-                    Button(L10n.t("导出配置 JSON...", "Export JSON...")) { exportJSON() }
-                    Button(L10n.t("导入配置 JSON...", "Import JSON...")) { importJSON() }
-                    Button(L10n.t("恢复出厂默认预设（含 3 级示例与动态分组）", "Reset to Factory Defaults"), role: .destructive) {
-                        let lang = vm.configuration.language
-                        vm.configuration = .starterDefault()
-                        vm.configuration.language = lang
-                        vm.editingSubmenuPath = []
-                        vm.selectedProfileID = vm.configuration.profiles.first?.id
-                        vm.selectedItemID = vm.configuration.profiles.first?.items.first?.id
-                        saveNow()
+                        diagnosticRow(
+                            label: L10n.t("平均延迟", "Average Latency"),
+                            value: metrics.averageLatencyMs.map { String(format: "%.2f ms", $0) } ?? L10n.t("暂无采样", "No samples yet"),
+                            tint: LGToken.inkPrimary
+                        )
+                        LGHairlineDivider(horizontalInset: 0)
+                        diagnosticRow(
+                            label: L10n.t("P95 延迟", "P95 Latency"),
+                            value: metrics.p95LatencyMs.map { String(format: "%.2f ms", $0) } ?? L10n.t("暂无采样", "No samples yet"),
+                            tint: LGToken.inkPrimary
+                        )
+                    }
+                }
+
+                LGInsetCard(cornerRadius: LGToken.radiusXL, padding: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        settingsCardHeader(
+                            icon: "externaldrive.badge.checkmark",
+                            title: L10n.t("配置完整备份与恢复（JSON）", "Full Configuration Backup & Restore (JSON)"),
+                            badge: "v1.4.0",
+                            isActive: true
+                        )
+
+                        HStack(spacing: 10) {
+                            Button {
+                                exportJSON()
+                            } label: {
+                                Label(L10n.t("导出全部配置备份...", "Export Full Backup..."), systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .prussianAccent, compact: true, accentHex: themeAccentHex))
+
+                            Button {
+                                importJSON()
+                            } label: {
+                                Label(L10n.t("从备份恢复配置...", "Restore Backup..."), systemImage: "square.and.arrow.down")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .secondary, compact: true))
+
+                            Spacer()
+
+                            Button(role: .destructive) {
+                                vm.recordUndoSnapshot()
+                                let lang = vm.configuration.language
+                                vm.configuration = .starterDefault()
+                                vm.configuration.language = lang
+                                vm.editingSubmenuPath = []
+                                vm.selectedProfileID = vm.configuration.profiles.first?.id
+                                vm.selectedItemID = vm.configuration.profiles.first?.items.first?.id
+                                saveNow()
+                            } label: {
+                                Label(L10n.t("恢复出厂预设", "Factory Reset"), systemImage: "arrow.counterclockwise")
+                            }
+                            .buttonStyle(LGGlassButtonStyle(variant: .danger, compact: true))
+                        }
                     }
                 }
             }
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 18)
         }
-        .formStyle(.grouped)
         .onAppear { permissionManager.refresh() }
+    }
+
+    private func diagnosticRow(label: String, value: String, tint: Color) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(LGToken.inkSecondary)
+            Spacer()
+            Text(value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+        }
     }
 
     // MARK: - 3-Level Path Tree Helpers
@@ -2949,17 +3984,62 @@ struct EditorWindowView: View {
         }
     }
 
+    private func moveProfile(from index: Int, delta: Int) {
+        let target = index + delta
+        guard index >= 0, index < vm.configuration.profiles.count,
+              target >= 0, target < vm.configuration.profiles.count,
+              index != target else { return }
+        vm.recordUndoSnapshot()
+        let moved = vm.configuration.profiles.remove(at: index)
+        vm.configuration.profiles.insert(moved, at: target)
+        saveNow()
+    }
+
+    private func duplicateSlice(profileIndex: Int, at index: Int) {
+        vm.recordUndoSnapshot()
+        var createdID: UUID?
+        mutateItemsAtPath(profileIndex: profileIndex, path: vm.editingSubmenuPath) { list in
+            guard index >= 0, index < list.count, list.count < 12 else { return }
+            let cloned = deepCloneItem(list[index], appendCopySuffix: true)
+            let insertAt = min(index + 1, list.count)
+            list.insert(cloned, at: insertAt)
+            createdID = cloned.id
+        }
+        if let createdID {
+            vm.selectedItemID = createdID
+            vm.statusMessage = L10n.t("已复制扇区", "Slice duplicated")
+            saveNow()
+        }
+    }
+
+    private func deepCloneItem(_ item: WheelItem, appendCopySuffix: Bool = false) -> WheelItem {
+        let clonedAction: ActionPayload = {
+            if case .submenu(let children) = item.action {
+                return .submenu(items: children.map { deepCloneItem($0, appendCopySuffix: false) })
+            }
+            return item.action
+        }()
+        return WheelItem(
+            id: UUID(),
+            title: appendCopySuffix ? "\(item.title) 2" : item.title,
+            icon: item.icon,
+            tintHex: item.tintHex,
+            action: clonedAction
+        )
+    }
+
     private func exportJSON() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "prismwheel-profiles.json"
+        panel.nameFieldStringValue = "PrismWheel-FullBackup.json"
         if panel.runModal() == .OK, let url = panel.url {
             let store = ProfileStore(fileURL: url)
             do {
                 try store.save(vm.configuration)
-                vm.statusMessage = "已导出配置 JSON"
+                vm.statusMessage = L10n.t("已导出完整配置备份", "Full backup exported")
+                FeedbackHUDController.shared.show(message: L10n.t("已导出完整配置备份", "Full backup exported"), symbol: "externaldrive.badge.checkmark")
             } catch {
-                vm.statusMessage = "导出失败：\(error.localizedDescription)"
+                vm.statusMessage = L10n.t("导出失败：\(error.localizedDescription)", "Export failed: \(error.localizedDescription)")
             }
         }
     }
@@ -2972,15 +4052,47 @@ struct EditorWindowView: View {
             do {
                 let data = try Data(contentsOf: url)
                 let decoded = try ProfileStore().decodeConfiguration(from: data)
+                vm.recordUndoSnapshot()
                 vm.configuration = decoded
+                L10n.current = decoded.language
                 vm.editingSubmenuPath = []
                 vm.selectedProfileID = decoded.profiles.first?.id
                 vm.selectedItemID = decoded.profiles.first?.items.first?.id
                 saveNow()
-                vm.statusMessage = "已导入配置 JSON"
+                vm.statusMessage = L10n.t("已从备份恢复全部配置", "Full backup restored")
+                FeedbackHUDController.shared.show(message: L10n.t("已恢复全部配置", "Backup restored"), symbol: "arrow.down.doc.fill")
             } catch {
-                vm.statusMessage = "导入失败：\(error.localizedDescription)"
+                vm.statusMessage = L10n.t("导入失败：\(error.localizedDescription)", "Import failed: \(error.localizedDescription)")
             }
         }
+    }
+}
+
+/// Enables live drag-to-reorder priority on the left profile sidebar.
+private struct ProfileRowDropDelegate: DropDelegate {
+    let targetProfileID: UUID
+    let vm: EditorViewModel
+    let onCommit: () -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let draggedID = vm.draggingProfileID,
+              draggedID != targetProfileID,
+              let fromIndex = vm.configuration.profiles.firstIndex(where: { $0.id == draggedID }),
+              let toIndex = vm.configuration.profiles.firstIndex(where: { $0.id == targetProfileID })
+        else { return }
+        withAnimation(.easeInOut(duration: 0.16)) {
+            let moved = vm.configuration.profiles.remove(at: fromIndex)
+            vm.configuration.profiles.insert(moved, at: toIndex)
+        }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        vm.draggingProfileID = nil
+        onCommit()
+        return true
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
     }
 }

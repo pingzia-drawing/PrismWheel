@@ -229,38 +229,78 @@ struct LiquidGlassWheelView: View {
                     .shadow(color: .black.opacity(0.13), radius: 12, y: 4)
             }
 
-            // Ring 1 base: clean single-path Circle (never a compound hole path)
-            Color.clear
-                .frame(width: CGFloat(m.ring1Outer * 2), height: CGFloat(m.ring1Outer * 2))
-                .modifier(
-                    LiquidGlassShapeModifier(
-                        shape: Circle(),
-                        style: model.appearance.glassStyle,
-                        tint: nil,
-                        isInteractive: true,
-                        reduceTransparency: reduceTransparency
+            // Ring 1 base: native analytic Circle() with .clear Liquid Glass + Deep Prussian Blue -> Transparent feathered sheen
+            ZStack {
+                Color.clear
+                    .frame(width: CGFloat(m.ring1Outer * 2), height: CGFloat(m.ring1Outer * 2))
+                    .modifier(
+                        LiquidGlassShapeModifier(
+                            shape: Circle(),
+                            style: .clear,
+                            tint: nil,
+                            isInteractive: true,
+                            reduceTransparency: reduceTransparency
+                        )
                     )
-                )
-                .modifier(OptionalGlassIDModifier(id: "prismwheel.glass.r1", namespace: glassNamespace))
-                .shadow(color: .black.opacity(0.15), radius: 14, y: 5)
+                    .modifier(OptionalGlassIDModifier(id: "prismwheel.glass.r1", namespace: glassNamespace))
+
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            stops: LGToken.prussianFeatherStops(
+                                topHex: model.appearance.gradientTopHex,
+                                bottomHex: model.appearance.gradientBottomHex,
+                                startOpacity: reduceTransparency ? 0.96 : (model.appearance.glassStyle == .clear ? 0.74 : 0.86),
+                                floorOpacity: reduceTransparency ? 0.86 : model.appearance.glassClarity.wheelFloorOpacity,
+                                anchorFraction: 0.20,
+                                featherFraction: 0.66,
+                                steepness: model.appearance.glassClarity.steepness
+                            ),
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: CGFloat(m.ring1Outer * 2), height: CGFloat(m.ring1Outer * 2))
+            }
+            .shadow(color: LGToken.prussianObsidian.opacity(0.36), radius: 18, y: 6)
         }
     }
 
     @ViewBuilder
     private func glassSurface<S: Shape>(shape: S, id: String) -> some View {
-        shape
-            .fill(Color.clear)
-            .frame(width: Self.canvasSize, height: Self.canvasSize)
-            .modifier(
-                LiquidGlassShapeModifier(
-                    shape: shape,
-                    style: model.appearance.glassStyle,
-                    tint: nil,
-                    isInteractive: true,
-                    reduceTransparency: reduceTransparency
+        ZStack {
+            shape
+                .fill(Color.clear)
+                .frame(width: Self.canvasSize, height: Self.canvasSize)
+                .modifier(
+                    LiquidGlassShapeModifier(
+                        shape: shape,
+                        style: .clear,
+                        tint: nil,
+                        isInteractive: true,
+                        reduceTransparency: reduceTransparency
+                    )
                 )
-            )
-            .modifier(OptionalGlassIDModifier(id: id, namespace: glassNamespace))
+                .modifier(OptionalGlassIDModifier(id: id, namespace: glassNamespace))
+
+            shape
+                .fill(
+                    LinearGradient(
+                        stops: LGToken.prussianFeatherStops(
+                            topHex: model.appearance.gradientTopHex,
+                            bottomHex: model.appearance.gradientBottomHex,
+                            startOpacity: reduceTransparency ? 0.94 : (model.appearance.glassStyle == .clear ? 0.70 : 0.82),
+                            floorOpacity: reduceTransparency ? 0.82 : model.appearance.glassClarity.wheelFloorOpacity,
+                            anchorFraction: 0.16,
+                            featherFraction: 0.68,
+                            steepness: model.appearance.glassClarity.steepness
+                        ),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: Self.canvasSize, height: Self.canvasSize)
+        }
     }
 
     // MARK: - Ring 1 Foreground
@@ -276,12 +316,12 @@ struct LiquidGlassWheelView: View {
         let hasOuterHighlight = session.ring2Index != nil || session.ring3Index != nil
 
         ZStack {
-            // Subtle specular rim borders
+            // Top-lit specular glass rim borders (liquid-glass.md)
             Circle()
-                .strokeBorder(Color.white.opacity(0.32), lineWidth: 0.75)
+                .strokeBorder(LGToken.windowTopLitGradient, lineWidth: 0.85)
                 .frame(width: rOut * 2, height: rOut * 2)
             Circle()
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
                 .frame(width: rIn * 2, height: rIn * 2)
 
             // Active Ring 1 highlight wedge
@@ -296,8 +336,8 @@ struct LiquidGlassWheelView: View {
                     endDegrees: endDeg - 0.8,
                     cornerRadius: 7
                 )
-                wedge.fill(tint.opacity(hasOuterHighlight ? 0.16 : 0.28))
-                wedge.stroke(tint.opacity(hasOuterHighlight ? 0.40 : 0.78), lineWidth: hasOuterHighlight ? 0.9 : 1.35)
+                wedge.fill(tint.opacity(hasOuterHighlight ? 0.20 : 0.36))
+                wedge.stroke(tint.opacity(hasOuterHighlight ? 0.45 : 0.85), lineWidth: hasOuterHighlight ? 0.9 : 1.35)
             }
 
             // Ultra-fine 0.5pt radial hairline dividers
@@ -306,9 +346,9 @@ struct LiquidGlassWheelView: View {
                 outerRadius: rOut - 4,
                 anglesDegrees: (0..<count).map { Double($0) * step - step / 2.0 }
             )
-            .stroke(Color.primary.opacity(0.13), lineWidth: 0.5)
+            .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
 
-            // Crisp slice icons & titles
+            // Crisp slice icons & titles with Glass Text Shadow protection
             ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                 let angleDeg = RadialGeometry.sliceCenterDegrees(index: idx, sliceCount: count)
                 let pt = RadialGeometry.swiftUIPoint(angleDegrees: angleDeg, radius: rMid)
@@ -317,22 +357,25 @@ struct LiquidGlassWheelView: View {
 
                 VStack(spacing: 3) {
                     sliceIconView(for: item, size: isSelected ? 21 : 19, isHighlighted: isSelected && !hasOuterHighlight, tint: tint)
+                        .foregroundStyle(isSelected ? Color.white : LGToken.inkPrimary)
                     if model.appearance.showSliceLabels {
                         Text(item.title)
                             .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium, design: .rounded))
-                            .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.86))
+                            .foregroundStyle(isSelected ? Color.white : LGToken.inkPrimary)
                             .lineLimit(1)
                             .frame(maxWidth: 66)
                     }
                 }
-                .scaleEffect(isSelected && !hasOuterHighlight ? 1.07 : 1.0)
+                .lgGlassTextShadow()
+                .scaleEffect((!reduceMotion && isSelected && !hasOuterHighlight) ? 1.06 : 1.0)
                 .offset(x: pt.x, y: pt.y)
 
                 if item.isSubmenu {
                     let dotPt = RadialGeometry.swiftUIPoint(angleDegrees: angleDeg, radius: Double(rOut) - 6.5)
                     Circle()
-                        .fill(isSelected ? tint : Color.primary.opacity(0.42))
+                        .fill(isSelected ? tint : LGToken.accentBlue.opacity(0.75))
                         .frame(width: isSelected ? 5 : 4, height: isSelected ? 5 : 4)
+                        .shadow(color: LGToken.accentBlue.opacity(0.6), radius: 2)
                         .offset(x: dotPt.x, y: dotPt.y)
                 }
             }
@@ -387,10 +430,10 @@ struct LiquidGlassWheelView: View {
                     outerRadius: outerRadius - 5,
                     anglesDegrees: dividerAngles
                 )
-                .stroke(Color.primary.opacity(0.14), lineWidth: 0.5)
+                .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
             }
 
-            // Crisp icons & titles
+            // Crisp icons & titles with Glass Text Shadow protection
             ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                 let angleDeg = band.itemCenterDegrees(at: idx)
                 let pt = RadialGeometry.swiftUIPoint(angleDegrees: angleDeg, radius: rMid)
@@ -404,21 +447,23 @@ struct LiquidGlassWheelView: View {
                         isHighlighted: isSelected && !isDimmedByOuterRing,
                         tint: tint
                     )
+                    .foregroundStyle(isSelected ? Color.white : LGToken.inkPrimary)
                     if model.appearance.showSliceLabels {
                         Text(item.title)
                             .font(.system(size: band.level == 2 ? 9.5 : 9.0, weight: isSelected ? .semibold : .medium, design: .rounded))
-                            .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.88))
+                            .foregroundStyle(isSelected ? Color.white : LGToken.inkPrimary)
                             .lineLimit(1)
                             .frame(maxWidth: band.level == 2 ? 58 : 50)
                     }
                 }
-                .scaleEffect(isSelected && !isDimmedByOuterRing ? 1.07 : 1.0)
+                .lgGlassTextShadow()
+                .scaleEffect((!reduceMotion && isSelected && !isDimmedByOuterRing) ? 1.06 : 1.0)
                 .offset(x: pt.x, y: pt.y)
 
                 if item.isSubmenu && band.level == 2 {
                     let dotPt = RadialGeometry.swiftUIPoint(angleDegrees: angleDeg, radius: Double(outerRadius) - 5.5)
                     Circle()
-                        .fill(isSelected ? tint : Color.primary.opacity(0.42))
+                        .fill(isSelected ? tint : LGToken.accentBlue.opacity(0.75))
                         .frame(width: 4.5, height: 4.5)
                         .offset(x: dotPt.x, y: dotPt.y)
                 }
@@ -436,13 +481,25 @@ struct LiquidGlassWheelView: View {
 
         ZStack {
             Circle()
-                .fill(.ultraThinMaterial)
+                .fill(
+                    LinearGradient(
+                        stops: LGToken.prussianFeatherStops(
+                            topHex: model.appearance.gradientTopHex,
+                            bottomHex: model.appearance.gradientBottomHex,
+                            startOpacity: 0.90,
+                            floorOpacity: max(0.32, model.appearance.glassClarity.wheelFloorOpacity),
+                            anchorFraction: 0.28,
+                            featherFraction: 0.62,
+                            steepness: 1.55
+                        ),
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
                 .overlay {
-                    Circle()
-                        .fill(
-                            activeItem.map { resolvedTint(for: $0).opacity(0.14) }
-                                ?? Color.primary.opacity(0.04)
-                        )
+                    if let activeItem {
+                        Circle().fill(resolvedTint(for: activeItem).opacity(0.18))
+                    }
                 }
 
             if let centerAppIcon {
@@ -651,7 +708,7 @@ private struct LiquidGlassShapeModifier<S: Shape>: ViewModifier {
         if reduceTransparency {
             content
                 .background(
-                    shape.fill(Color(nsColor: .windowBackgroundColor).opacity(0.95))
+                    shape.fill(LGToken.prussianObsidian.opacity(0.95))
                 )
         } else if #available(macOS 26.0, *) {
             let base: Glass = (style == .clear) ? .clear : .regular
